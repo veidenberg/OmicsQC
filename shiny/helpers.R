@@ -1,5 +1,99 @@
 MAX_ASSAY_BYTES <- 500 * 1024^2
 
+qc_option_defaults <- function() {
+  names <- c(
+    "sample_max_missing_fraction", "sample_max_zero_fraction",
+    "sample_min_detected_features", "sample_min_total_signal",
+    "feature_max_missing_fraction", "feature_max_zero_fraction",
+    "feature_max_outlier_fraction", "enforce_normal_distribution",
+    "normality_alpha", "remove_pca_outliers", "pca_variance_target",
+    "pca_cutoff_probability", "pca_cutoff_method", "pca_cutoff_sd"
+  )
+  defaults <- formals(OmicsQC::run_qc_pipeline)
+  lapply(defaults[names], eval)
+}
+
+qc_option_ui_defaults <- function() {
+  defaults <- qc_option_defaults()
+  percentages <- c(
+    "sample_max_missing_fraction", "sample_max_zero_fraction",
+    "feature_max_missing_fraction", "feature_max_zero_fraction",
+    "feature_max_outlier_fraction", "normality_alpha",
+    "pca_variance_target", "pca_cutoff_probability"
+  )
+  defaults[percentages] <- lapply(defaults[percentages], function(value) value * 100)
+  defaults
+}
+
+validate_qc_options <- function(values) {
+  defaults <- qc_option_defaults()
+  validate_boolean <- function(name, label) {
+    value <- values[[name]]
+    if (!is.logical(value) || length(value) != 1L || is.na(value)) {
+      stop(label, " must be selected or cleared.", call. = FALSE)
+    }
+    value
+  }
+  validate_number <- function(name, label, min, max, exclusive_min = FALSE, exclusive_max = FALSE, integer = FALSE) {
+    value <- values[[name]]
+    if (!is.numeric(value) || length(value) != 1L || !is.finite(value) ||
+        (if (exclusive_min) value <= min else value < min) ||
+        (if (exclusive_max) value >= max else value > max) ||
+        (integer && value != floor(value))) {
+      interval <- if (is.infinite(min) && is.infinite(max)) {
+        "a finite number"
+      } else if (is.infinite(max)) {
+        paste0(if (exclusive_min) "greater than " else "at least ", min)
+      } else if (exclusive_min || exclusive_max) {
+        paste0(if (exclusive_min) ">" else ">=", min, " and ", if (exclusive_max) "<" else "<=", max)
+      } else {
+        paste0("between ", min, " and ", max)
+      }
+      stop(label, " must be ", if (integer) "a whole number " else "", interval, ".", call. = FALSE)
+    }
+    value
+  }
+  percentages <- c(
+    sample_max_missing_fraction = "Sample missing values",
+    sample_max_zero_fraction = "Sample zeros",
+    feature_max_missing_fraction = "Feature missing values",
+    feature_max_zero_fraction = "Feature zeros",
+    feature_max_outlier_fraction = "Feature outliers"
+  )
+  result <- defaults
+  for (name in names(percentages)) {
+    result[[name]] <- validate_number(name, percentages[[name]], 0, 100) / 100
+  }
+  result$sample_min_detected_features <- validate_number(
+    "sample_min_detected_features", "Minimum detected features", 0, .Machine$integer.max, integer = TRUE
+  )
+  result$sample_min_total_signal <- validate_number(
+    "sample_min_total_signal", "Minimum total signal", -Inf, Inf
+  )
+  result$enforce_normal_distribution <- validate_boolean("enforce_normal_distribution", "Normality filter")
+  if (result$enforce_normal_distribution) {
+    result$normality_alpha <- validate_number("normality_alpha", "Normality significance", 0, 100,
+                                               exclusive_min = TRUE, exclusive_max = TRUE) / 100
+  }
+  result$remove_pca_outliers <- validate_boolean("remove_pca_outliers", "PCA outlier removal")
+  if (result$remove_pca_outliers) {
+    result$pca_variance_target <- validate_number("pca_variance_target", "PCA variance", 0, 100,
+                                                  exclusive_min = TRUE, exclusive_max = TRUE) / 100
+    method <- values[["pca_cutoff_method"]]
+    if (!is.character(method) || length(method) != 1L || is.na(method) || !(method %in% c("sd", "percentile"))) {
+      stop("Select a PCA cutoff method.", call. = FALSE)
+    }
+    result$pca_cutoff_method <- method
+    if (identical(method, "sd")) {
+      result$pca_cutoff_sd <- validate_number("pca_cutoff_sd", "PCA SD cutoff", 0, Inf, exclusive_min = TRUE)
+    } else {
+      result$pca_cutoff_probability <- validate_number("pca_cutoff_probability", "PCA percentile", 0, 100,
+                                                       exclusive_min = TRUE, exclusive_max = TRUE) / 100
+    }
+  }
+  result
+}
+
 check_auth <- function(cookie, auth_url) {
   if (is.null(cookie) || !nzchar(cookie)) {
     return(FALSE)

@@ -180,10 +180,15 @@ HTTP and does not provide production access controls.
 
 The test interface accepts one tab-separated assay of at most 500 MiB
 (524,288,000 bytes), runs one background QC job at a time, and offers the HTML
-report, the QCed assay when available, and a ZIP of the available diagnostics.
+report, the QCed assay when available, and a ZIP of the available diagnostics
+and the settings used (`qc_settings.tsv`).
 Input-format failures and validate failures are displayed; a failed QC run can
 still have diagnostic downloads. A thrown error does not reuse an earlier run.
-Advanced settings, feature linking and custom rule uploads are not exposed.
+Sample and feature filter thresholds, feature normality filtering, and PCA
+sample outlier settings are editable; their initial values match the pipeline
+defaults. Percentages in the interface are saved as fractions in the settings
+table. Default validate rules remain active independently of filter settings.
+Feature linking and custom rule uploads are not exposed.
 
 The following assumes OmicsQC and `CVDLink` are sibling directories and that the
 OmicsQC proxy configuration and tool registration have been added to the CERTH

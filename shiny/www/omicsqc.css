@@ -158,6 +158,57 @@ body {
   align-items: start;
 }
 
+.omics-settings {
+  margin-top: 1.25rem;
+}
+
+.omics-options-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 1.25rem;
+}
+
+.omics-options-grid fieldset {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid rgba(50, 79, 63, 0.16);
+  border-radius: 8px;
+}
+
+.omics-options-grid legend {
+  width: auto;
+  margin: 0;
+  padding: 0 0.3rem;
+  border: 0;
+  color: var(--cvd-dark);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.omics-options-grid .shiny-input-container {
+  max-width: 100%;
+  margin-bottom: 0;
+}
+
+.omics-option {
+  margin-bottom: 1rem;
+}
+
+.omics-option-help {
+  margin: 0.35rem 0 0;
+  color: #596a61;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.omics-options-grid .checkbox {
+  margin-bottom: 0.35rem;
+}
+
+.omics-options-grid .checkbox + .omics-option-help {
+  margin-bottom: 1rem;
+}
+
 .omics-card {
   min-width: 0;
   padding: 1.25rem;

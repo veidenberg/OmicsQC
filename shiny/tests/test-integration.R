@@ -46,11 +46,61 @@ test_that("the Shiny app directory serves the OmicsQC UI", {
   expect_match(response$content, 'src="embedding.js"', fixed = TRUE)
   expect_match(response$content, 'href="omicsqc.css"', fixed = TRUE)
   expect_match(response$content, 'src="upload-limit.js"', fixed = TRUE)
-  for (id in c("assay", "run", "upload_status", "run_status", "example_link", "result_ui")) {
+  for (id in c("assay", "run", "upload_status", "run_status", "example_link", "result_ui",
+               names(qc_option_defaults()))) {
     expect_match(response$content, paste0('id="', id, '"'), fixed = TRUE)
   }
+  expect_match(response$content, 'aria-describedby="sample_max_missing_fraction_help"', fixed = TRUE)
   expect_match(response$content, "Test data only", fixed = TRUE)
+  expect_false(grepl("Results are not clinical decisions", response$content, fixed = TRUE))
   expect_false(grepl("No UI defined", response$content, fixed = TRUE))
+})
+
+test_that("QC options validate boundaries and retain pipeline defaults", {
+  defaults <- qc_option_ui_defaults()
+  expect_equal(validate_qc_options(defaults), qc_option_defaults())
+  for (name in c("sample_max_missing_fraction", "sample_max_zero_fraction",
+                 "feature_max_missing_fraction", "feature_max_zero_fraction",
+                 "feature_max_outlier_fraction")) {
+    for (boundary in c(0, 100)) {
+      values <- defaults
+      values[[name]] <- boundary
+      expect_equal(validate_qc_options(values)[[name]], boundary / 100)
+    }
+    for (invalid in list(-1, 101, NA_real_, Inf, "20", numeric(0))) {
+      values <- defaults
+      values[[name]] <- invalid
+      expect_error(validate_qc_options(values), "must be")
+    }
+  }
+  values <- defaults
+  values$sample_min_detected_features <- 1.5
+  expect_error(validate_qc_options(values), "whole number")
+  values <- defaults
+  values$sample_min_total_signal <- Inf
+  expect_error(validate_qc_options(values), "Minimum total signal")
+  values <- defaults
+  values$enforce_normal_distribution <- TRUE
+  values$normality_alpha <- 0
+  expect_error(validate_qc_options(values), "Normality significance")
+  values$normality_alpha <- 100
+  expect_error(validate_qc_options(values), "Normality significance")
+  values <- defaults
+  values$remove_pca_outliers <- TRUE
+  values$pca_variance_target <- 100
+  expect_error(validate_qc_options(values), "PCA variance")
+  values$pca_variance_target <- 80
+  values$pca_cutoff_sd <- 0
+  expect_error(validate_qc_options(values), "PCA SD cutoff")
+  values$pca_cutoff_method <- "percentile"
+  values$pca_cutoff_probability <- 100
+  expect_error(validate_qc_options(values), "PCA percentile")
+  values$pca_cutoff_probability <- 95
+  expect_equal(validate_qc_options(values)$pca_cutoff_probability, 0.95)
+  values$pca_cutoff_method <- "invalid"
+  expect_error(validate_qc_options(values), "cutoff method")
+  values$remove_pca_outliers <- FALSE
+  expect_equal(validate_qc_options(values)$pca_cutoff_method, "sd")
 })
 
 test_that("authentication forwards cookies and fails closed", {
@@ -132,6 +182,7 @@ test_that("a Shiny session runs QC, downloads results and clears stale state", {
     register_download = register_test_download
   )
   testServer(server, {
+    do.call(session$setInputs, qc_option_ui_defaults())
     session$setInputs(assay = uploaded_file(fixture("clean_assay.tsv")))
     expect_true(state$upload_ready)
     session$setInputs(run = 1)
@@ -143,6 +194,7 @@ test_that("a Shiny session runs QC, downloads results and clears stale state", {
     pass_ui <- output$result_ui$html
     expect_match(pass_ui, "omics-table-scroll", fixed = TRUE)
     expect_match(pass_ui, 'id="dataset_qc"', fixed = TRUE)
+    expect_match(pass_ui, 'id="qc_settings"', fixed = TRUE)
     expect_match(pass_ui, "Download QCed assay", fixed = TRUE)
 
     cookie <- paste0(cookie_name, "=", cookie_secret)
@@ -161,7 +213,7 @@ test_that("a Shiny session runs QC, downloads results and clears stale state", {
     archive <- archive_response$content$file
     expect_true(file.exists(archive))
     archive_files <- zip::zip_list(archive)$filename
-    expect_true(all(c("qc_report.html", "assay_qc_harmonized.tsv", "validate_config_errors.tsv") %in% archive_files))
+    expect_true(all(c("qc_report.html", "assay_qc_harmonized.tsv", "validate_config_errors.tsv", "qc_settings.tsv") %in% archive_files))
 
     session$setInputs(assay_selection = list(oversize = TRUE, nonce = 1))
     expect_null(state$result)
@@ -173,7 +225,7 @@ test_that("a Shiny session runs QC, downloads results and clears stale state", {
     wait_for_worker(session, state)
     expect_identical(state$result$status, "fail")
     expect_false("assay_qc_harmonized.tsv" %in% state$result$files)
-    expect_match(output$result_ui$html, "Download all available outputs", fixed = TRUE)
+    expect_match(output$result_ui$html, "Download ZIP", fixed = TRUE)
     expect_false(grepl("Download QCed assay", output$result_ui$html, fixed = TRUE))
     archive <- test_downloads$archive(NULL, request)$content$file
     expect_true("built_in_checks.tsv" %in% zip::zip_list(archive)$filename)
@@ -189,6 +241,51 @@ test_that("a Shiny session runs QC, downloads results and clears stale state", {
   })
 })
 
+test_that("QC settings are validated, applied and saved with the run", {
+  manager <- new_job_manager()
+  server <- make_omicsqc_server(
+    "http://unused", file.path(root, "shiny", "worker.R"), manager,
+    authenticate = function(cookie, auth_url) TRUE,
+    register_download = register_test_download
+  )
+  testServer(server, {
+    do.call(session$setInputs, qc_option_ui_defaults())
+    session$setInputs(assay = uploaded_file(fixture("clean_assay.tsv")))
+    session$setInputs(sample_max_missing_fraction = 101, run = 1)
+    expect_null(state$worker)
+    expect_null(manager$owner)
+    expect_match(state$error, "Sample missing values")
+
+    session$setInputs(sample_max_missing_fraction = 0, feature_max_zero_fraction = 100,
+                      enforce_normal_distribution = TRUE, normality_alpha = 10, run = 2)
+    expect_false(is.null(state$worker))
+    session$setInputs(sample_max_missing_fraction = 100)
+    wait_for_worker(session, state)
+    expect_true("sample_4" %in% state$result$removed_samples$sample_id)
+    expect_false("gene_e" %in% state$result$removed_features$feature_id)
+    settings <- state$result$settings
+    expect_equal(settings$value[settings$option == "sample_max_missing_fraction"], "0")
+    expect_equal(settings$value[settings$option == "feature_max_zero_fraction"], "1")
+    expect_equal(settings$value[settings$option == "normality_alpha"], "0.1")
+    expect_equal(settings$value[settings$option == "enforce_normal_distribution"], "TRUE")
+    saved <- utils::read.delim(file.path(state$run_dir, "outputs", "qc_settings.tsv"),
+                               colClasses = "character")
+    expect_equal(saved, settings)
+    expect_true("qc_settings.tsv" %in% zip::zip_list(test_downloads$archive(
+      NULL, list(HTTP_COOKIE = paste0(cookie_name, "=", cookie_secret))
+    )$content$file)$filename)
+
+    session$setInputs(assay = uploaded_file(fixture("pca_outlier_assay.tsv")))
+    do.call(session$setInputs, qc_option_ui_defaults())
+    session$setInputs(remove_pca_outliers = TRUE, pca_cutoff_method = "percentile",
+                      pca_cutoff_probability = 99, run = 3)
+    wait_for_worker(session, state)
+    expect_true("outlier_sample" %in% state$result$removed_samples$sample_id)
+    expect_equal(state$result$settings$value[state$result$settings$option == "pca_cutoff_method"], "percentile")
+    expect_equal(state$result$settings$value[state$result$settings$option == "pca_cutoff_probability"], "0.99")
+  })
+})
+
 test_that("busy and unauthenticated sessions cannot start a job", {
   manager <- new_job_manager()
   manager$owner <- "another-session"
@@ -198,6 +295,7 @@ test_that("busy and unauthenticated sessions cannot start a job", {
     register_download = register_test_download
   )
   testServer(server, {
+    do.call(session$setInputs, qc_option_ui_defaults())
     session$setInputs(assay = uploaded_file(fixture("clean_assay.tsv")), run = 1)
     expect_null(state$worker)
     expect_match(state$error, "Another QC job")
@@ -211,6 +309,7 @@ test_that("busy and unauthenticated sessions cannot start a job", {
     register_download = register_test_download
   )
   testServer(server, {
+    do.call(session$setInputs, qc_option_ui_defaults())
     session$setInputs(assay = uploaded_file(fixture("clean_assay.tsv")), run = 1)
     expect_null(manager$owner)
   })
@@ -227,6 +326,7 @@ test_that("disconnect cancels the worker and removes session files", {
     register_download = register_test_download
   )
   testServer(server, {
+    do.call(session$setInputs, qc_option_ui_defaults())
     session$setInputs(assay = uploaded_file(fixture("clean_assay.tsv")), run = 1)
     worker <- state$worker
     path <- session_dir

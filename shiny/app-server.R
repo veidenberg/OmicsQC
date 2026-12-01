@@ -14,7 +14,7 @@ make_omicsqc_server <- function(
     state <- shiny::reactiveValues(
       upload_ready = FALSE,
       upload_nonce = NULL,
-      upload_message = "Select a TSV assay to begin.",
+      upload_message = "Select an assay.",
       worker = NULL,
       run_dir = NULL,
       result = NULL,
@@ -43,7 +43,7 @@ make_omicsqc_server <- function(
       if (isTRUE(input$assay_selection$oversize)) {
         state$upload_message <- "The assay exceeds the 500 MiB upload limit."
       } else {
-        state$upload_message <- "Uploading the assay. If the upload fails, select the file again."
+        state$upload_message <- "Uploading. If it fails, select the file again."
       }
     }, ignoreInit = TRUE)
 
@@ -57,7 +57,7 @@ make_omicsqc_server <- function(
           check_assay_upload(input$assay)
           state$upload_ready <- TRUE
           state$upload_nonce <- input$assay_selection$nonce
-          state$upload_message <- "Assay uploaded. Ready to run default QC."
+          state$upload_message <- "Assay uploaded. Ready to run QC."
         },
         error = function(error) {
           state$upload_ready <- FALSE
@@ -90,17 +90,44 @@ make_omicsqc_server <- function(
       if (is.null(upload_path)) {
         return()
       }
+      option_values <- lapply(names(qc_option_defaults()), function(name) input[[name]])
+      names(option_values) <- names(qc_option_defaults())
+      settings <- tryCatch(
+        validate_qc_options(option_values),
+        error = function(error) {
+          state$error <- conditionMessage(error)
+          NULL
+        }
+      )
+      if (is.null(settings)) {
+        return()
+      }
       run_dir <- tempfile("run-", tmpdir = session_dir)
       if (!dir.create(run_dir, mode = "0700")) {
         state$error <- "Could not create temporary storage for this run."
         return()
       }
       state$run_dir <- run_dir
+      settings_path <- file.path(run_dir, "qc-options.rds")
+      saved <- tryCatch(
+        {
+          saveRDS(settings, settings_path)
+          TRUE
+        },
+        error = function(error) {
+          message("Could not save QC options: ", conditionMessage(error))
+          state$error <- "Could not save QC options."
+          FALSE
+        }
+      )
+      if (!saved) {
+        return()
+      }
       manager$owner <- session$token
       worker <- tryCatch(
         processx::process$new(
           file.path(R.home("bin"), "Rscript"),
-          c("--vanilla", worker_script, upload_path, run_dir),
+          c("--vanilla", worker_script, upload_path, run_dir, settings_path),
           stdout = nullfile(),
           stderr = nullfile(),
           cleanup = TRUE
@@ -116,7 +143,7 @@ make_omicsqc_server <- function(
         return()
       }
       state$worker <- worker
-      state$upload_message <- "QC is running in the background."
+      state$upload_message <- "QC is running."
       session$sendCustomMessage("omicsqc-disable-upload", TRUE)
     })
 
@@ -140,7 +167,7 @@ make_omicsqc_server <- function(
         manager$owner <- NULL
       }
       session$sendCustomMessage("omicsqc-disable-upload", FALSE)
-      state$upload_message <- "Assay uploaded. Ready to run default QC."
+      state$upload_message <- "Assay uploaded. Ready to run QC."
       if (is.null(manifest)) {
         state$error <- paste0("The QC worker exited without a result (exit status ", exit_status, ").")
       } else if (identical(manifest$state, "error")) {
@@ -167,7 +194,7 @@ make_omicsqc_server <- function(
       } else if (!is.null(state$result)) {
         paste("QC status:", toupper(state$result$status))
       } else if (!is.null(state$worker)) {
-        "Running QC. Please keep this page open."
+        "Running QC. Keep this page open."
       } else {
         ""
       }
@@ -194,8 +221,8 @@ make_omicsqc_server <- function(
             shiny::tags$p(class = "omics-eyebrow", "QUALITY CONTROL"),
             shiny::tags$h2(id = "results-heading", "QC results"),
             shiny::tags$p(paste(
-              "Tables show up to 100 rows; complete diagnostics are in the output archive.",
-              "Scroll within tables to see all rows and columns."
+              "Tables show up to 100 rows. Scroll to see all columns.",
+              "Full diagnostics and QC options are in the ZIP."
             ))
           ),
           shiny::tags$div(
@@ -204,11 +231,12 @@ make_omicsqc_server <- function(
             if ("assay_qc_harmonized.tsv" %in% result$files) {
               download_link(assay_url, "Download QCed assay", "assay_qc_harmonized.tsv")
             },
-            download_link(archive_url, "Download all available outputs", "omicsqc_outputs.zip")
+            download_link(archive_url, "Download ZIP", "omicsqc_outputs.zip")
           )
         ),
         shiny::tags$div(
           class = "omics-results-grid",
+          result_section("QC options used (fractions)", "qc_settings"),
           result_section("Dataset summary", "dataset_qc"),
           result_section("Built-in checks and warnings", "built_in_checks"),
           result_section("Validation results", "validate_results"),
@@ -220,6 +248,7 @@ make_omicsqc_server <- function(
         )
       )
     })
+    output$qc_settings <- shiny::renderTable(state$result$settings)
     output$dataset_qc <- shiny::renderTable(utils::head(state$result$dataset_qc, 100))
     output$built_in_checks <- shiny::renderTable(utils::head(state$result$built_in_checks, 100))
     output$validate_results <- shiny::renderTable(utils::head(state$result$validate_results, 100))
@@ -292,7 +321,7 @@ make_omicsqc_server <- function(
     report_url <- make_download("report", "qc_report.html", "text/html")
     assay_url <- make_download("assay", "assay_qc_harmonized.tsv", "text/tab-separated-values")
     archive_url <- make_download("archive", "omicsqc_outputs.zip", "application/zip")
-    output$example_link <- shiny::renderUI(download_link(example_url, "Download synthetic example", "example_assay.tsv"))
+    output$example_link <- shiny::renderUI(download_link(example_url, "Download example", "example_assay.tsv"))
 
     session$onSessionEnded(function() {
       worker <- shiny::isolate(state$worker)
