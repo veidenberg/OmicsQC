@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN Rscript -e 'packages <- c("shiny", "validate", "httr2", "processx", "zip"); install.packages(packages, repos = commandArgs(TRUE)[1], Ncpus = 1); missing <- packages[!vapply(packages, requireNamespace, logical(1), quietly = TRUE)]; if (length(missing)) stop("Missing R packages: ", paste(missing, collapse = ", "))' "${CRAN_REPOSITORY}"
 RUN Rscript -e 'if (!requireNamespace("openssl", quietly = TRUE)) install.packages("openssl", repos = commandArgs(TRUE)[1]); stopifnot(requireNamespace("openssl", quietly = TRUE))' "${CRAN_REPOSITORY}"
 
-COPY DESCRIPTION NAMESPACE /opt/omicsqc/
+COPY DESCRIPTION NAMESPACE LICENSE /opt/omicsqc/
 COPY R/ /opt/omicsqc/R/
 COPY inst/ /opt/omicsqc/inst/
 RUN R CMD INSTALL /opt/omicsqc && \

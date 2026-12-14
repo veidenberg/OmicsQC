@@ -259,6 +259,14 @@ specified in the Dockerfile. The Shiny tests exercise the real background
 worker with synthetic fixtures, upload-size boundaries, authentication,
 download isolation, error handling and session cleanup.
 
+## License
+
+OmicsQC is licensed under the [GNU General Public License, version 3](LICENSE),
+or any later version. The `validate` and Shiny dependencies use GPL-3 only;
+the other direct Shiny dependencies (`httr2`, `processx`, `zip`, and `openssl`)
+use MIT licenses. Dependencies and bundled components retain their own licenses
+and notices.
+
 ## Contact
 
 Urmo Võsa (urmo.vosa at gmail.com), Andres Veidenberg (andres.veidenberg at gmail.com)

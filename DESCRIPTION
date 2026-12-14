@@ -10,7 +10,7 @@ Description: Provides a lightweight quality control workflow for generic omics
     filters, supports optional PCA-based sample outlier removal and feature ID
     harmonization through linking files, and integrates validate rule files so
     project-specific checks can be added without changing code.
-License: GPL-3
+License: GPL (>= 3)
 Encoding: UTF-8
 LazyData: true
 Imports:

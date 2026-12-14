@@ -2,6 +2,7 @@
 ^\.gitignore$
 ^\.DS_Store$
 ^\.tmp.*$
+^LICENSE$
 ^OmicsQC\.Rcheck$
 ^scripts$
 ^tmp$
