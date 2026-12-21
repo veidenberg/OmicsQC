@@ -103,22 +103,22 @@ test("the Run button follows both uploads, size limits and removal", () => {
 test("authentication redirects leave the dashboard frame when embedded", () => {
   const handlers = {};
   const redirects = [];
-  let embedded = false;
+  const browser = {
+    addEventListener() {},
+    location: { replace: url => redirects.push(["window", url]) }
+  };
+  browser.self = browser;
+  browser.top = browser;
   const context = {
     document: {
-      documentElement: { classList: { contains: () => embedded } },
       addEventListener() {}
     },
-    window: {
-      addEventListener() {},
-      location: { replace: url => redirects.push(["window", url]) },
-      top: { location: { replace: url => redirects.push(["top", url]) } }
-    },
+    window: browser,
     Shiny: { addCustomMessageHandler(name, callback) { handlers[name] = callback; } }
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../www/upload-limit.js"), "utf8"), context);
   handlers["omicsqc-redirect"]("/login");
-  embedded = true;
+  browser.top = { location: { replace: url => redirects.push(["top", url]) } };
   handlers["omicsqc-redirect"]("/login");
   assert.deepEqual(redirects, [["window", "/login"], ["top", "/login"]]);
 });

@@ -36,18 +36,19 @@ wait_for_worker <- function(session, state) {
 
 test_that("the Shiny app directory serves the OmicsQC UI", {
   previous <- Sys.getenv("OMICSQC_AUTH_URL", unset = NA_character_)
+  previous_standalone <- Sys.getenv("OMICSQC_STANDALONE", unset = NA_character_)
   on.exit(if (is.na(previous)) Sys.unsetenv("OMICSQC_AUTH_URL") else Sys.setenv(OMICSQC_AUTH_URL = previous))
-  Sys.setenv(OMICSQC_AUTH_URL = "http://127.0.0.1:12345/api/v1/auth/me")
+  on.exit(if (is.na(previous_standalone)) Sys.unsetenv("OMICSQC_STANDALONE") else
+    Sys.setenv(OMICSQC_STANDALONE = previous_standalone), add = TRUE)
+  Sys.setenv(OMICSQC_AUTH_URL = "http://127.0.0.1:12345/api/v1/auth/me", OMICSQC_STANDALONE = "false")
   app <- shiny::shinyAppDir(file.path(root, "shiny"))
   response <- app$httpHandler(list(PATH_INFO = "/", REQUEST_METHOD = "GET"))
   expect_equal(response$status, 200)
   expect_match(response$content, "<title>OmicsQC</title>", fixed = TRUE)
   expect_false(grepl("integration test", response$content, ignore.case = TRUE))
-  expect_match(response$content, 'src="embedding.js"', fixed = TRUE)
   expect_match(response$content, 'href="omicsqc.css"', fixed = TRUE)
   expect_match(response$content, 'src="upload-limit.js"', fixed = TRUE)
-  expect_match(response$content, 'href="/external-tools"', fixed = TRUE)
-  expect_match(response$content, "Back to External tools", fixed = TRUE)
+  expect_false(grepl("CVDLINK|/external-tools", response$content, ignore.case = TRUE))
   for (id in c("assay", "feature_links", "clear_feature_links", "feature_links_status",
                "run", "upload_status", "run_status", "example_link", "result_ui",
                names(qc_option_defaults()))) {
@@ -58,6 +59,43 @@ test_that("the Shiny app directory serves the OmicsQC UI", {
   expect_match(response$content, "Test data only", fixed = TRUE)
   expect_false(grepl("Results are not clinical decisions", response$content, fixed = TRUE))
   expect_false(grepl("No UI defined", response$content, fixed = TRUE))
+})
+
+test_that("standalone mode requires explicit configuration and local requests", {
+  previous_url <- Sys.getenv("OMICSQC_AUTH_URL", unset = NA_character_)
+  previous_mode <- Sys.getenv("OMICSQC_STANDALONE", unset = NA_character_)
+  on.exit(if (is.na(previous_url)) Sys.unsetenv("OMICSQC_AUTH_URL") else
+    Sys.setenv(OMICSQC_AUTH_URL = previous_url))
+  on.exit(if (is.na(previous_mode)) Sys.unsetenv("OMICSQC_STANDALONE") else
+    Sys.setenv(OMICSQC_STANDALONE = previous_mode), add = TRUE)
+  Sys.unsetenv(c("OMICSQC_AUTH_URL", "OMICSQC_STANDALONE"))
+  expect_error(app_auth_settings(), "OMICSQC_AUTH_URL must be configured")
+  Sys.setenv(OMICSQC_STANDALONE = "invalid")
+  expect_error(app_auth_settings(), "must be true or false")
+  Sys.setenv(OMICSQC_STANDALONE = "true")
+  expect_true(app_auth_settings()$standalone)
+  Sys.setenv(OMICSQC_AUTH_URL = "http://auth.example")
+  expect_error(app_auth_settings(), "Unset OMICSQC_AUTH_URL")
+  Sys.setenv(OMICSQC_STANDALONE = "false")
+  expect_false(app_auth_settings()$standalone)
+
+  for (address in c("127.0.0.1", "::1", "::ffff:127.0.0.1")) {
+    expect_true(is_loopback_request(list(REMOTE_ADDR = address)))
+  }
+  expect_false(is_loopback_request(list()))
+  expect_false(is_loopback_request(list(REMOTE_ADDR = "192.0.2.1",
+                                        HTTP_X_FORWARDED_FOR = "127.0.0.1")))
+
+  server <- make_omicsqc_server(
+    "", file.path(root, "shiny", "worker.R"), new_job_manager(), standalone = TRUE
+  )
+  expect_warning(
+    testServer(server, {
+      session$flushReact()
+      expect_match(output$run_status, "only accepts local connections")
+    }),
+    "doesn't currently simulate a realistic request"
+  )
 })
 
 test_that("QC options validate boundaries and retain pipeline defaults", {

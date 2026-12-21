@@ -23,56 +23,7 @@ body {
 
 .omics-app {
   width: 100%;
-  padding: 0 1rem 1rem;
-}
-
-.cvdlink-embedded .omics-app {
-  padding-top: 0.5rem;
-}
-
-.cvdlink-embedded .omics-nav {
-  display: none;
-}
-
-.omics-nav {
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-  min-height: 4rem;
-  margin: 0.65rem 0 1.5rem;
-  padding: 0.75rem 1.35rem;
-  border: 1px solid rgba(50, 79, 63, 0.14);
-  border-radius: 1.15rem;
-  background: var(--cvd-surface);
-  box-shadow: 0 6px 20px rgba(31, 55, 42, 0.1);
-}
-
-.omics-brand,
-.omics-brand:hover,
-.omics-brand:focus {
-  color: var(--cvd-dark);
-  font-size: 1.25rem;
-  font-weight: 800;
-  letter-spacing: 0.035em;
-  text-decoration: none;
-}
-
-.omics-nav-section {
-  padding: 0.55rem 0.85rem;
-  border-radius: 0.8rem;
-  background: var(--cvd-dark);
-  color: var(--cvd-white);
-  font-weight: 700;
-}
-
-.omics-back-link {
-  margin-left: auto;
-  color: var(--cvd-dark);
-  font-weight: 600;
-}
-
-.omics-back-link:hover {
-  color: var(--cvd-medium);
+  padding: 0.65rem 1rem 1rem;
 }
 
 .omics-main {
@@ -449,14 +400,7 @@ body {
 
 @media (max-width: 768px) {
   .omics-app {
-    padding: 0 0.5rem 0.5rem;
-  }
-
-  .omics-nav {
-    margin: 0.5rem 0 0.75rem;
-    padding: 0.65rem 0.8rem;
-    gap: 0.75rem;
-    border-radius: 0.9rem;
+    padding: 0.5rem;
   }
 
   .omics-header,
@@ -470,14 +414,6 @@ body {
 }
 
 @media (max-width: 480px) {
-  .omics-nav {
-    flex-wrap: wrap;
-  }
-
-  .omics-brand {
-    font-size: 1.05rem;
-  }
-
   .omics-header {
     flex-wrap: wrap;
   }

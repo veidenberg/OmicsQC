@@ -53,7 +53,7 @@ Shiny.addCustomMessageHandler("omicsqc-run-button", function (state) {
 });
 
 Shiny.addCustomMessageHandler("omicsqc-redirect", function (url) {
-  const target = document.documentElement.classList.contains("cvdlink-embedded") ? window.top : window;
+  const target = window.self !== window.top ? window.top : window;
   target.location.replace(url);
 });
 

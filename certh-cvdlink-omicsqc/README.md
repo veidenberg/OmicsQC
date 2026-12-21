@@ -61,8 +61,7 @@ curl http://localhost/api/v1/external-tools/all
 
 Additional tools with category `Quality Control` appear under **External tools**.
 Their URLs must be same-origin and root-relative. Set `embed: true` only if a
-tool supports same-origin framing and the `cvdlink_embed=1` query parameter to
-hide its own navigation.
+tool supports same-origin framing without duplicating the dashboard navigation.
 
 After changing a proxy configuration, reload it:
 

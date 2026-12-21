@@ -1,8 +1,13 @@
 make_omicsqc_server <- function(
     auth_url, worker_script, manager, authenticate = check_auth,
-    register_download = function(session, name, filter) session$registerDataObj(name, NULL, filter)) {
+    register_download = function(session, name, filter) session$registerDataObj(name, NULL, filter),
+    standalone = FALSE) {
   function(input, output, session) {
-    if (!authenticate(session$request$HTTP_COOKIE, auth_url)) {
+    if (standalone && !is_loopback_request(session$request)) {
+      output$run_status <- shiny::renderText("Standalone mode only accepts local connections.")
+      return(invisible())
+    }
+    if (!standalone && !authenticate(session$request$HTTP_COOKIE, auth_url)) {
       session$sendCustomMessage("omicsqc-redirect", "/login")
       return(invisible())
     }
@@ -347,7 +352,10 @@ make_omicsqc_server <- function(
         if (!session_cookie_matches(request$HTTP_COOKIE, cookie_name, cookie_secret)) {
           return(shiny::httpResponse(403L, "text/plain", "This download belongs to another session."))
         }
-        if (!authenticate(request$HTTP_COOKIE, auth_url)) {
+        if (standalone && !is_loopback_request(request)) {
+          return(shiny::httpResponse(403L, "text/plain", "Standalone mode only accepts local connections."))
+        }
+        if (!standalone && !authenticate(request$HTTP_COOKIE, auth_url)) {
           return(shiny::httpResponse(401L, "text/plain", "Authentication is required."))
         }
         tryCatch(

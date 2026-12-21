@@ -1,5 +1,27 @@
 MAX_ASSAY_BYTES <- 500 * 1024^2
 
+app_auth_settings <- function() {
+  mode <- tolower(trimws(Sys.getenv("OMICSQC_STANDALONE", unset = "false")))
+  if (!(mode %in% c("true", "false"))) {
+    stop("OMICSQC_STANDALONE must be true or false.", call. = FALSE)
+  }
+  standalone <- identical(mode, "true")
+  auth_url <- trimws(Sys.getenv("OMICSQC_AUTH_URL", unset = ""))
+  if (standalone && nzchar(auth_url)) {
+    stop("Unset OMICSQC_AUTH_URL when using standalone mode.", call. = FALSE)
+  }
+  if (!standalone && !nzchar(auth_url)) {
+    stop("OMICSQC_AUTH_URL must be configured unless standalone mode is enabled.", call. = FALSE)
+  }
+  list(standalone = standalone, auth_url = auth_url)
+}
+
+is_loopback_request <- function(request) {
+  address <- request$REMOTE_ADDR
+  is.character(address) && length(address) == 1L && !is.na(address) &&
+    address %in% c("127.0.0.1", "::1", "::ffff:127.0.0.1")
+}
+
 qc_option_defaults <- function() {
   names <- c(
     "sample_max_missing_fraction", "sample_max_zero_fraction",

@@ -134,6 +134,21 @@ Run from the repository root:
 Rscript scripts/run_qc.R inst/extdata/example_assay.tsv qc-output [rule.yaml ...]
 ```
 
+## Standalone Shiny app
+
+With OmicsQC installed, install `shiny`, `httr2`, `processx`, `zip` and
+`openssl`. From the repository root, start the app:
+
+```sh
+OMICSQC_STANDALONE=true Rscript -e \
+  'shiny::runApp("shiny", host = "127.0.0.1", port = 3838)'
+```
+
+Open [127.0.0.1:3838](http://127.0.0.1:3838). Standalone mode has no login;
+use it only on your own computer, bound to localhost, without a proxy. Use only
+synthetic or appropriately de-identified data. Unset `OMICSQC_AUTH_URL` when
+using this mode.
+
 ## CVDLink integration test
 
 The `shiny/` app runs within the local CVDLink test stack. **This stack uses

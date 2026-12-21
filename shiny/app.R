@@ -4,10 +4,7 @@ source("helpers.R", local = TRUE)
 source("app-server.R", local = TRUE)
 
 options(shiny.maxRequestSize = 501 * 1024^2)
-auth_url <- Sys.getenv("OMICSQC_AUTH_URL", unset = "")
-if (!nzchar(auth_url)) {
-  stop("OMICSQC_AUTH_URL must be configured.", call. = FALSE)
-}
+auth_settings <- app_auth_settings()
 
 option_defaults <- qc_option_ui_defaults()
 number_option <- function(id, label, help, min = NA, max = NA, step = NA) {
@@ -27,15 +24,8 @@ ui <- fluidPage(
   class = "omics-app",
   title = "OmicsQC",
   tags$head(
-    tags$script(src = "embedding.js"),
     tags$link(rel = "stylesheet", type = "text/css", href = "omicsqc.css"),
     tags$script(src = "upload-limit.js")
-  ),
-  tags$header(
-    class = "omics-nav",
-    tags$a(class = "omics-brand", href = "/external-tools", "CVDLINK"),
-    tags$span(class = "omics-nav-section", "OmicsQC"),
-    tags$a(class = "omics-back-link", href = "/external-tools", "Back to External tools")
   ),
   tags$main(
     class = "omics-main",
@@ -44,7 +34,7 @@ ui <- fluidPage(
       tags$header(
         class = "omics-header",
         tags$div(
-          tags$p(class = "omics-eyebrow", "CVDLINK / QUALITY CONTROL"),
+          tags$p(class = "omics-eyebrow", "QUALITY CONTROL"),
           tags$h1("OmicsQC"),
           tags$p(
             class = "omics-subtitle",
@@ -174,8 +164,9 @@ ui <- fluidPage(
 shinyApp(
   ui = ui,
   server = make_omicsqc_server(
-    auth_url = auth_url,
+    auth_url = auth_settings$auth_url,
     worker_script = normalizePath("worker.R", mustWork = TRUE),
-    manager = new_job_manager()
+    manager = new_job_manager(),
+    standalone = auth_settings$standalone
   )
 )
