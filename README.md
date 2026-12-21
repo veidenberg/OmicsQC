@@ -22,6 +22,11 @@ Provide a tab-separated matrix with samples in rows and features in columns:
 The pipeline checks for format problems, including missing or duplicate IDs,
 empty matrices and non-numeric values.
 
+In R, `matrix_sep` can specify another delimiter (for example, `","` for CSV)
+and `sample_id_col` can select a different sample-ID column. All other columns
+are treated as features. Shiny requires a TSV with sample IDs in the first
+column.
+
 ## Quick start
 
 ```r
@@ -42,6 +47,36 @@ remove samples and features based on missing values, zeros and other QC metrics.
 Optional filters remove PCA sample outliers or features that fail a normality
 test. The output assay contains retained samples and features; audit tables
 record removals and their reasons.
+
+### Default filters
+
+The following `run_qc_pipeline()` arguments are also editable in Shiny:
+
+| Argument | Default removal criterion |
+| --- | --- |
+| `sample_max_missing_fraction` | More than 20% missing values |
+| `sample_max_zero_fraction` | More than 80% zeros |
+| `sample_min_detected_features` | Fewer than 1 detected feature |
+| `sample_min_total_signal` | Total signal at or below 0 |
+| `feature_max_missing_fraction` | More than 20% missing values |
+| `feature_max_zero_fraction` | More than 80% zeros |
+| `feature_max_outlier_fraction` | More than 20% outlier values |
+
+Sample and feature metrics are calculated from the input before filtering.
+Zero and outlier fractions use non-missing values. Feature outliers are values
+outside 1.5 times the interquartile range beyond either quartile; at least four
+observed values are needed, and a zero interquartile range gives an outlier
+fraction of zero. Fractions are specified as decimals in R and percentages in
+Shiny.
+
+### Feature normality
+
+Enable `enforce_normal_distribution = TRUE` or select **Filter non-normal
+features** in Shiny to remove features with a Shapiro–Wilk p-value below
+`normality_alpha` (default `0.05`). The test uses non-missing input values
+before sample filtering and requires 3–5,000 values with at least three
+distinct values. Untestable features are not removed by this filter. It is
+off by default and does not transform values.
 
 ### PCA sample outliers
 
@@ -82,7 +117,13 @@ distance units.
 ## Custom checks with validate
 
 The default [validate](https://cran.r-project.org/package=validate) rules check
-sample metrics. Add YAML rules with `rule_files`:
+retained samples: total signal must be above 0, detected features above 0,
+missing fraction at most 50%, and zero fraction at most 95%. These checks use
+sample metrics calculated before filtering. A failed rule or validation
+configuration error marks the run as failed; the rules do not remove samples.
+
+Add YAML rules with `rule_files`. In R, `include_default_rules = FALSE` disables
+the default rules; Shiny always uses them and does not accept custom rules.
 
 ```r
 result <- run_qc_pipeline(
@@ -116,6 +157,9 @@ result <- run_qc_pipeline(
 )
 ```
 
+For multiple files in R, pass a character vector to `feature_linking_paths`;
+Shiny accepts one linking file.
+
 Each file needs `source_feature_id` and `target_feature_id` columns. An ID with
 one target across the files is renamed; unmapped IDs and IDs with multiple
 targets are unchanged. Features mapped to the same target are not merged and
@@ -131,6 +175,9 @@ features.
 - removal and harmonization audit tables
 - PCA diagnostics, a plot when PCA completes, and validate results
 - an HTML report
+
+Shiny displays summary tables and provides the full sample and feature QC
+tables in its downloadable ZIP.
 
 ## Runner script
 
