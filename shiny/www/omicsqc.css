@@ -249,6 +249,10 @@ body {
   background: var(--cvd-surface);
 }
 
+.omics-link-upload {
+  margin-top: 1.25rem;
+}
+
 .omics-upload .shiny-input-container {
   width: 100%;
   max-width: 100%;
@@ -293,12 +297,14 @@ body {
 }
 
 #upload_status,
+#feature_links_status,
 #run_status {
   color: #4b5f54;
   line-height: 1.5;
 }
 
-#upload_status:not(:empty) {
+#upload_status:not(:empty),
+#feature_links_status:not(:empty) {
   margin-top: 0.9rem;
 }
 

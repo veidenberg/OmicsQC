@@ -28,10 +28,11 @@ The app is also available at
 [http://localhost/omicsqc/](http://localhost/omicsqc/). It provides a synthetic
 example assay.
 
-The app accepts a TSV assay up to 500 MiB and runs one QC job at a time.
-Sample and feature filters, normality filtering and PCA options are editable.
-Downloads include the report, available diagnostics and settings used. See the
-[OmicsQC README](../README.md) for input requirements and outputs.
+The app accepts a TSV assay and an optional TSV linking file, each up to
+500 MiB, and runs one QC job at a time. Sample and feature filters, normality
+filtering and PCA options are editable. Downloads include the report, available
+diagnostics and settings used. See the [OmicsQC README](../README.md) for input
+requirements and outputs.
 
 ## Authentication and storage
 

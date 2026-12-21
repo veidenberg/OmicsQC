@@ -15,7 +15,9 @@ Provide a tab-separated matrix with samples in rows and features in columns:
 - The first column contains sample IDs.
 - The remaining column headers contain feature IDs; their values must be numeric
   or missing.
-- Zero is treated as below detection.
+- Only values above zero count as detected. Zero or negative values are not
+  counted, and negative or zero-centered data may fail sample filters or
+  default validation rules.
 
 The pipeline checks for format problems, including missing or duplicate IDs,
 empty matrices and non-numeric values.
@@ -98,7 +100,8 @@ rules:
 
 ## Harmonization
 
-You can harmonize feature IDs across datasets with one or more linking files:
+You can map feature IDs in the filtered assay to a common naming scheme using
+one or more tab-separated linking files:
 
 ```r
 result <- run_qc_pipeline(
@@ -107,9 +110,11 @@ result <- run_qc_pipeline(
 )
 ```
 
-Each linking file needs `source_feature_id` and `target_feature_id` columns.
-Unique mappings are used in the output assay; mapped, unmapped and ambiguous
-features are recorded in the audit output.
+Each file needs `source_feature_id` and `target_feature_id` columns. An ID with
+one target across the files is renamed; unmapped IDs and IDs with multiple
+targets are unchanged. Features mapped to the same target are not merged and
+can have duplicate output IDs. The audit records mapped, unmapped and ambiguous
+features.
 
 ## Reporting and outputs
 
@@ -135,12 +140,13 @@ The `shiny/` app runs within the local CVDLink test stack. **This stack uses
 HTTP and lacks production access controls. Use only synthetic or appropriately
 de-identified test data; it is not a clinical system.**
 
-The app accepts one TSV assay up to 500 MiB and runs one QC job at a time.
-Sample and feature filters, normality filtering and PCA options are editable.
-Default validate rules still apply; custom rules and feature linking are not
-available in the interface. Downloads include the report, available diagnostic
-files and the settings used (`qc_settings.tsv`); percentages are saved as
-fractions. A failed QC run may still provide diagnostics.
+The app accepts one TSV assay and an optional TSV linking file, each up to
+500 MiB, and runs one QC job at a time. Sample and feature filters, normality
+filtering and PCA options are editable. Default validate rules still apply;
+custom rules are not available in the interface. Downloads include the report,
+available diagnostic files and the settings used (`qc_settings.tsv`);
+percentages are saved as fractions. A failed QC run may still provide
+diagnostics.
 
 Docker must be running. The CVDLink test stack is in
 `certh-cvdlink-omicsqc/`.

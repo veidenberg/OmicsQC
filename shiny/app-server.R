@@ -15,6 +15,10 @@ make_omicsqc_server <- function(
       upload_ready = FALSE,
       upload_nonce = NULL,
       upload_message = "Select an assay.",
+      links_selected = FALSE,
+      links_ready = TRUE,
+      links_nonce = NULL,
+      links_message = "",
       worker = NULL,
       run_dir = NULL,
       result = NULL,
@@ -66,6 +70,42 @@ make_omicsqc_server <- function(
       )
     }, ignoreNULL = TRUE)
 
+    shiny::observeEvent(input$feature_links_selection, {
+      if (!is.null(state$worker)) {
+        return()
+      }
+      clear_result()
+      state$links_selected <- isTRUE(input$feature_links_selection$selected)
+      state$links_ready <- !state$links_selected
+      state$links_nonce <- input$feature_links_selection$nonce
+      state$links_message <- if (!state$links_selected) {
+        ""
+      } else if (isTRUE(input$feature_links_selection$oversize)) {
+        "The linking file exceeds the 500 MiB upload limit."
+      } else {
+        "Uploading linking file."
+      }
+    }, ignoreInit = TRUE)
+
+    shiny::observeEvent(input$feature_links, {
+      if (!is.null(state$worker) || !state$links_selected) {
+        return()
+      }
+      clear_result()
+      tryCatch(
+        {
+          check_feature_links_upload(input$feature_links)
+          state$links_ready <- TRUE
+          state$links_nonce <- input$feature_links_selection$nonce
+          state$links_message <- "Linking file uploaded."
+        },
+        error = function(error) {
+          state$links_ready <- FALSE
+          state$links_message <- conditionMessage(error)
+        }
+      )
+    }, ignoreNULL = TRUE)
+
     shiny::observeEvent(input$run, {
       if (!is.null(state$worker)) {
         return()
@@ -73,6 +113,10 @@ make_omicsqc_server <- function(
       clear_result()
       if (!state$upload_ready) {
         state$error <- "Select and upload an assay before running QC."
+        return()
+      }
+      if (!state$links_ready) {
+        state$error <- "Upload a valid linking file or remove it before running QC."
         return()
       }
       if (!is.null(manager$owner)) {
@@ -89,6 +133,19 @@ make_omicsqc_server <- function(
       )
       if (is.null(upload_path)) {
         return()
+      }
+      links_path <- NULL
+      if (state$links_selected) {
+        links_path <- tryCatch(
+          check_feature_links_upload(input$feature_links),
+          error = function(error) {
+            state$error <- conditionMessage(error)
+            NULL
+          }
+        )
+        if (is.null(links_path)) {
+          return()
+        }
       }
       option_values <- lapply(names(qc_option_defaults()), function(name) input[[name]])
       names(option_values) <- names(qc_option_defaults())
@@ -108,6 +165,14 @@ make_omicsqc_server <- function(
         return()
       }
       state$run_dir <- run_dir
+      if (!is.null(links_path)) {
+        links_copy <- file.path(run_dir, "feature-links.tsv")
+        if (!file.copy(links_path, links_copy)) {
+          state$error <- "Could not save the linking file for this run."
+          return()
+        }
+        settings$feature_linking_paths <- links_copy
+      }
       settings_path <- file.path(run_dir, "qc-options.rds")
       saved <- tryCatch(
         {
@@ -184,10 +249,15 @@ make_omicsqc_server <- function(
     shiny::observe({
       session$sendCustomMessage(
         "omicsqc-run-button",
-        list(enabled = state$upload_ready && is.null(state$worker), nonce = state$upload_nonce)
+        list(
+          enabled = state$upload_ready && state$links_ready && is.null(state$worker),
+          nonce = state$upload_nonce,
+          links_nonce = state$links_nonce
+        )
       )
     })
     output$upload_status <- shiny::renderText(state$upload_message)
+    output$feature_links_status <- shiny::renderText(state$links_message)
     output$run_status <- shiny::renderText({
       if (!is.null(state$error)) {
         state$error

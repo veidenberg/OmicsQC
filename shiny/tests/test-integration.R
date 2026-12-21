@@ -48,11 +48,13 @@ test_that("the Shiny app directory serves the OmicsQC UI", {
   expect_match(response$content, 'src="upload-limit.js"', fixed = TRUE)
   expect_match(response$content, 'href="/external-tools"', fixed = TRUE)
   expect_match(response$content, "Back to External tools", fixed = TRUE)
-  for (id in c("assay", "run", "upload_status", "run_status", "example_link", "result_ui",
+  for (id in c("assay", "feature_links", "clear_feature_links", "feature_links_status",
+               "run", "upload_status", "run_status", "example_link", "result_ui",
                names(qc_option_defaults()))) {
     expect_match(response$content, paste0('id="', id, '"'), fixed = TRUE)
   }
   expect_match(response$content, 'aria-describedby="sample_max_missing_fraction_help"', fixed = TRUE)
+  expect_match(response$content, "source_feature_id and target_feature_id", fixed = TRUE)
   expect_match(response$content, "Test data only", fixed = TRUE)
   expect_false(grepl("Results are not clinical decisions", response$content, fixed = TRUE))
   expect_false(grepl("No UI defined", response$content, fixed = TRUE))
@@ -158,11 +160,75 @@ test_that("the exact 500 MiB server-side file limit is enforced", {
 
   expect_equal(file.info(path)$size, MAX_ASSAY_BYTES)
   expect_invisible(check_assay_upload(uploaded_file(path)))
+  expect_invisible(check_feature_links_upload(uploaded_file(path)))
   connection <- file(path, "ab")
   writeBin(as.raw(0), connection)
   close(connection)
   expect_equal(file.info(path)$size, MAX_ASSAY_BYTES + 1)
   expect_error(check_assay_upload(uploaded_file(path)), "500 MiB")
+  expect_error(check_feature_links_upload(uploaded_file(path)), "500 MiB")
+})
+
+test_that("a linking file is applied, validated and can be removed", {
+  manager <- new_job_manager()
+  server <- make_omicsqc_server(
+    "http://unused", file.path(root, "shiny", "worker.R"), manager,
+    authenticate = function(cookie, auth_url) TRUE,
+    register_download = register_test_download
+  )
+  testServer(server, {
+    do.call(session$setInputs, qc_option_ui_defaults())
+    session$setInputs(assay = uploaded_file(fixture("clean_assay.tsv")))
+    session$setInputs(feature_links_selection = list(selected = TRUE, oversize = FALSE, nonce = "1"))
+    expect_false(state$links_ready)
+    session$setInputs(run = 1)
+    expect_null(state$worker)
+    expect_match(state$error, "linking file")
+
+    session$setInputs(feature_links = uploaded_file(fixture("feature_links.tsv")))
+    expect_true(state$links_ready)
+    session$setInputs(run = 2)
+    wait_for_worker(session, state)
+    expect_identical(state$result$status, "pass")
+    assay <- utils::read.delim(file.path(state$run_dir, "outputs", "assay_qc_harmonized.tsv"),
+                              check.names = FALSE)
+    expect_true("GENE:B" %in% names(assay))
+    audit <- utils::read.delim(file.path(state$run_dir, "outputs", "harmonization.tsv"))
+    expect_equal(audit$harmonized_feature_id[audit$original_feature_id == "gene_b"], "GENE:B")
+    archive <- test_downloads$archive(
+      NULL, list(HTTP_COOKIE = paste0(cookie_name, "=", cookie_secret))
+    )$content$file
+    expect_true("harmonization.tsv" %in% zip::zip_list(archive)$filename)
+    expect_false("feature-links.tsv" %in% zip::zip_list(archive)$filename)
+
+    session$setInputs(feature_links_selection = list(selected = TRUE, oversize = TRUE, nonce = "2"))
+    expect_null(state$result)
+    expect_false(state$links_ready)
+    session$setInputs(run = 3)
+    expect_null(state$worker)
+    expect_match(state$error, "linking file")
+
+    session$setInputs(feature_links_selection = list(selected = FALSE, oversize = FALSE, nonce = "3"),
+                      feature_links = NULL)
+    expect_true(state$links_ready)
+    expect_false(state$links_selected)
+    session$setInputs(run = 4)
+    wait_for_worker(session, state)
+    assay <- utils::read.delim(file.path(state$run_dir, "outputs", "assay_qc_harmonized.tsv"),
+                              check.names = FALSE)
+    expect_true("gene_b" %in% names(assay))
+    expect_false("GENE:B" %in% names(assay))
+
+    invalid <- tempfile("invalid-links-", fileext = ".tsv")
+    writeLines("wrong\theader\nA\tB", invalid)
+    on.exit(unlink(invalid), add = TRUE)
+    session$setInputs(feature_links_selection = list(selected = TRUE, oversize = FALSE, nonce = "4"))
+    session$setInputs(feature_links = uploaded_file(invalid), run = 5)
+    wait_for_worker(session, state)
+    expect_null(state$result)
+    expect_match(state$error, "source_feature_id and target_feature_id")
+    expect_false(grepl(state$run_dir, state$error, fixed = TRUE))
+  })
 })
 
 test_that("download cookies must match the current session exactly", {

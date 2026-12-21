@@ -136,18 +136,26 @@ session_cookie_matches <- function(header, name, secret) {
   length(matches) == 1L && identical(substring(matches[[1]], nchar(prefix) + 1L), secret)
 }
 
-check_assay_upload <- function(upload) {
+check_upload <- function(upload, label) {
   if (is.null(upload) || nrow(upload) != 1L || !file.exists(upload$datapath[[1]])) {
-    stop("Select an assay file before running QC.", call. = FALSE)
+    stop("Select a ", label, " file before running QC.", call. = FALSE)
   }
   size <- file.info(upload$datapath[[1]])$size
   if (is.na(size)) {
-    stop("The uploaded assay could not be read.", call. = FALSE)
+    stop("The uploaded ", label, " file could not be read.", call. = FALSE)
   }
   if (size > MAX_ASSAY_BYTES) {
-    stop("The assay exceeds the 500 MiB upload limit.", call. = FALSE)
+    stop("The ", label, " file exceeds the 500 MiB upload limit.", call. = FALSE)
   }
   invisible(upload$datapath[[1]])
+}
+
+check_assay_upload <- function(upload) {
+  check_upload(upload, "assay")
+}
+
+check_feature_links_upload <- function(upload) {
+  check_upload(upload, "linking")
 }
 
 remove_session_files <- function(path) {

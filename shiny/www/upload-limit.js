@@ -1,25 +1,55 @@
-let omicsqcSelectionNonce = null;
+const omicsqcSelectionNonces = { assay: null, feature_links: null };
 let omicsqcSelectionCounter = 0;
+
+function resetUploadDisplay(input) {
+  const container = input.closest(".shiny-input-container");
+  const filename = container && container.querySelector('input[type="text"]');
+  if (filename) filename.value = "";
+  const progress = container && container.querySelector(".progress-bar");
+  if (progress) {
+    progress.style.width = "0%";
+    progress.style.visibility = "hidden";
+  }
+}
+
 document.addEventListener("change", function (event) {
   const input = event.target;
-  if (input.id !== "assay" || !input.files || !input.files.length) return;
+  if (!(input.id in omicsqcSelectionNonces) || !input.files) return;
+  const file = input.files[0];
+  if (!file && input.id === "assay") return;
 
-  const oversize = input.files[0].size > 500 * 1024 * 1024;
-  omicsqcSelectionNonce = String(++omicsqcSelectionCounter);
+  const oversize = !!file && file.size > 500 * 1024 * 1024;
+  const nonce = String(++omicsqcSelectionCounter);
+  omicsqcSelectionNonces[input.id] = nonce;
   const run = document.getElementById("run");
   if (run) run.disabled = true;
-  Shiny.setInputValue("assay_selection", { oversize: oversize, nonce: omicsqcSelectionNonce }, { priority: "event" });
+  Shiny.setInputValue(input.id + "_selection",
+    { selected: !!file, oversize: oversize, nonce: nonce }, { priority: "event" });
 
-  if (oversize) {
-    event.stopImmediatePropagation();
+  if (oversize || !file) {
     input.value = "";
-    Shiny.setInputValue("assay", null, { priority: "event" });
+    resetUploadDisplay(input);
+    Shiny.setInputValue(input.id, null, { priority: "event" });
+  } else {
+    const container = input.closest(".shiny-input-container");
+    const progress = container && container.querySelector(".progress-bar");
+    if (progress) progress.style.visibility = "visible";
   }
 }, true);
 
+document.addEventListener("click", function (event) {
+  if (event.target.id !== "clear_feature_links") return;
+  const input = document.getElementById("feature_links");
+  if (!input) return;
+  input.value = "";
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+});
+
 Shiny.addCustomMessageHandler("omicsqc-run-button", function (state) {
   const run = document.getElementById("run");
-  if (run) run.disabled = !(state.enabled && state.nonce === omicsqcSelectionNonce);
+  if (run) run.disabled = !(state.enabled &&
+    state.nonce === omicsqcSelectionNonces.assay &&
+    state.links_nonce === omicsqcSelectionNonces.feature_links);
 });
 
 Shiny.addCustomMessageHandler("omicsqc-redirect", function (url) {
@@ -28,8 +58,10 @@ Shiny.addCustomMessageHandler("omicsqc-redirect", function (url) {
 });
 
 Shiny.addCustomMessageHandler("omicsqc-disable-upload", function (disabled) {
-  const input = document.getElementById("assay");
-  if (input) input.disabled = disabled;
+  for (const id of ["assay", "feature_links", "clear_feature_links"]) {
+    const input = document.getElementById(id);
+    if (input) input.disabled = disabled;
+  }
 });
 
 let omicsqcCookieName = null;

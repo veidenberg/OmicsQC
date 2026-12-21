@@ -74,7 +74,21 @@ ui <- fluidPage(
               tags$p(class = "omics-help", "TSV or TXT, up to 500 MiB.")
             ),
             tags$div(role = "status", `aria-live` = "polite", textOutput("upload_status")),
-            tags$div(class = "omics-actions", uiOutput("example_link", class = "omics-example"))
+            tags$div(class = "omics-actions", uiOutput("example_link", class = "omics-example")),
+            tags$div(
+              class = "omics-upload omics-link-upload",
+              fileInput("feature_links", "Linking file (optional)", accept = c(".tsv", ".txt")),
+              tags$p(
+                class = "omics-help",
+                "TSV with source_feature_id and target_feature_id columns, up to 500 MiB."
+              ),
+              tags$div(role = "status", `aria-live` = "polite", textOutput("feature_links_status")),
+              tags$div(
+                class = "omics-actions",
+                tags$button(id = "clear_feature_links", type = "button", class = "btn btn-default",
+                            "Remove linking file")
+              )
+            )
           ),
           tags$aside(
             class = "omics-card omics-guidance",
