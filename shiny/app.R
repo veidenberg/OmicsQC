@@ -33,9 +33,9 @@ ui <- fluidPage(
   ),
   tags$header(
     class = "omics-nav",
-    tags$a(class = "omics-brand", href = "/data-qc", "CVDLINK"),
+    tags$a(class = "omics-brand", href = "/external-tools", "CVDLINK"),
     tags$span(class = "omics-nav-section", "OmicsQC"),
-    tags$a(class = "omics-back-link", href = "/data-qc", "Back to Data QC")
+    tags$a(class = "omics-back-link", href = "/external-tools", "Back to External tools")
   ),
   tags$main(
     class = "omics-main",

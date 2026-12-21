@@ -1,0 +1,30 @@
+# Environment
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules
+__pycache__
+*.pyc
+.venv
+venv/
+
+# Version control
+.git
+.gitignore
+
+# Logs
+*.log
+logs/
+
+# OS/editor cruft
+.DS_Store
+.vscode
+.idea
+
+# Docker
+docker-compose*.yml
+docker-compose*.yml.bak
+Dockerfile*
+.dockerignore

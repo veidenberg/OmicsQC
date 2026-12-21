@@ -1,0 +1,84 @@
+{
+  "nav": {
+    "users": "Users",
+    "example1": "Example 1",
+    "example2": "Example 2",
+    "example3": "Example 3",
+    "example4": "Example 4",
+    "feedback": "Feedback",
+    "submitFeedback": "Submit Feedback",
+    "profile": "Profile",
+    "logout": "Logout",
+    "login": "Login",
+    "signUp": "Sign Up",
+    "welcome": "Welcome",
+    "toggleNavigation": "Toggle navigation",
+    "datasetView":"Models",
+    "dataQC":"External tools",
+    "datasetBuilder":"Model Builder",
+    "taskViewer":"Inference Results",
+    "xAiViewer":"Viewer",
+    "riskCalc":"Risk Calculator"
+  },
+  "dataQC": {
+    "eyebrow": "CVDLINK / EXTERNAL TOOLS",
+    "title": "External tools",
+    "subtitle": "Choose a quality-control tool to prepare and assess your data.",
+    "loading": "Loading quality-control tools...",
+    "loadError": "Unable to load quality-control tools.",
+    "invalidTools": "Some quality-control tools have invalid registrations and cannot be opened.",
+    "emptyTitle": "No quality-control tools available",
+    "emptyDescription": "Registered quality-control tools will appear here.",
+    "toolNotFound": "This quality-control tool is unavailable.",
+    "retry": "Retry",
+    "back": "Back to External tools",
+    "open": "Open tool",
+    "input": "Input",
+    "output": "Output"
+  },
+  "auth": {
+    "login": {
+      "title": "Login",
+      "username": "Username",
+      "password": "Password",
+      "loginButton": "Login",
+      "noAccount": "Don't have an account?",
+      "signUpLink": "Sign up",
+      "resendEmail": "If you did not receive the e-mail, click",
+      "resendHere": "here",
+      "resendSuffix": "to resend"
+    },
+    "signup": {
+      "title": "Register",
+      "username": "Username",
+      "email": "E-mail",
+      "password": "Password",
+      "firstName": "First Name",
+      "surname": "Surname",
+      "selectRole": "Select Role",
+      "roleTooltip": "Trainer can review trainee results and upload new videos. Trainee can conduct exercises on existing videos and receive score-based evaluation.",
+      "registerButton": "Register",
+      "haveAccount": "Already have an account?",
+      "loginLink": "Log in",
+      "submitting": "Submitting..."
+    },
+    "roles": {
+      "clinician": "CLINICIAN",
+      "researcher": "RESEARCHER"
+    }
+  },
+  "validation": {
+    "usernameLength": "Username must be between 4 and 16 characters",
+    "passwordLength": "Password must be between 8 and 64 characters",
+    "nameLength": "Name must be at least 3 characters",
+    "surnameLength": "Surname must be at least 3 characters",
+    "invalidEmail": "Please enter a valid email address."
+  },
+  "errors": {
+    "serverError": "An error has occured with the server."
+  },
+  "common": {
+    "logoAlt": "Logo",
+    "euFundedAlt": "EU Funded"
+  }
+}

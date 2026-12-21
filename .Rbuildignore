@@ -7,6 +7,7 @@
 ^scripts$
 ^tmp$
 ^shiny$
+^certh-cvdlink-omicsqc$
 ^Dockerfile$
 ^compose\.cvdlink\.yaml$
 ^\.dockerignore$

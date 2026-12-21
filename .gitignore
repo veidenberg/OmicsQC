@@ -6,3 +6,10 @@
 *.tar.gz
 OmicsQC.Rcheck/
 tmp/
+/certh-cvdlink-omicsqc/.env
+/certh-cvdlink-omicsqc/.env.*
+!/certh-cvdlink-omicsqc/.env.example
+/certh-cvdlink-omicsqc/express-backend/.env
+/certh-cvdlink-omicsqc/express-backend/.env.*
+/certh-cvdlink-omicsqc/express-backend/logs/
+/certh-cvdlink-omicsqc/express-backend/node_modules/

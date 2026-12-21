@@ -142,24 +142,26 @@ available in the interface. Downloads include the report, available diagnostic
 files and the settings used (`qc_settings.tsv`); percentages are saved as
 fractions. A failed QC run may still provide diagnostics.
 
-The commands below assume `OmicsQC` and `certh-cvdlink-omicsqc` are sibling
-directories. Docker must be running.
+Docker must be running. The CVDLink test stack is in
+`certh-cvdlink-omicsqc/`.
 
 ```sh
 # From the OmicsQC repository
 docker network inspect certh-cvdlink-test-net >/dev/null 2>&1 || \
   docker network create certh-cvdlink-test-net
 
-cd ../certh-cvdlink-omicsqc
+cd certh-cvdlink-omicsqc
+test -f .env || cp .env.example .env
 docker compose up --build -d
 
-cd ../OmicsQC
+cd ..
 docker compose -f compose.cvdlink.yaml up --build -d
 docker exec certh-cvdlink-rproxy-integration-test sh -c 'nginx -t && nginx -s reload'
 ```
 
 Create a test account at [localhost](http://localhost), log in and select
-**Data QC → OmicsQC**. You can also open [OmicsQC](http://localhost/omicsqc/)
+**External tools → OmicsQC** at [external tools](http://localhost/external-tools).
+You can also open [OmicsQC](http://localhost/omicsqc/)
 directly. The app provides a synthetic example assay.
 
 The app checks authentication when a session starts and again for downloads.
@@ -179,7 +181,8 @@ To stop only the OmicsQC service, from the OmicsQC repository:
 docker compose -f compose.cvdlink.yaml down
 ```
 
-See the README in `../certh-cvdlink-omicsqc` for the rest of the stack.
+See the [CVDLink stack README](certh-cvdlink-omicsqc/README.md) for the rest
+of the stack.
 
 ### Development checks
 

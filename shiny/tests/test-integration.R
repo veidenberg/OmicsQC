@@ -46,6 +46,8 @@ test_that("the Shiny app directory serves the OmicsQC UI", {
   expect_match(response$content, 'src="embedding.js"', fixed = TRUE)
   expect_match(response$content, 'href="omicsqc.css"', fixed = TRUE)
   expect_match(response$content, 'src="upload-limit.js"', fixed = TRUE)
+  expect_match(response$content, 'href="/external-tools"', fixed = TRUE)
+  expect_match(response$content, "Back to External tools", fixed = TRUE)
   for (id in c("assay", "run", "upload_status", "run_status", "example_link", "result_ui",
                names(qc_option_defaults()))) {
     expect_match(response$content, paste0('id="', id, '"'), fixed = TRUE)

@@ -1,0 +1,89 @@
+name: certh-cvdlink-integration-test
+services:
+  certh-cvdlink-express-back-integration-test:
+    build: ./express-backend
+    container_name: certh-cvdlink-express-back-integration-test
+    restart: unless-stopped
+    expose:
+      - ${APPLICATION_PORT}
+    volumes:
+      - ./express-backend:/app
+      - /app/node_modules
+    command: node app.js
+    networks:
+      - certh-cvdlink-test-net
+    depends_on:
+      certh-cvdlink-mongo-db-integration-test:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      # App
+      APPLICATION_PORT: ${APPLICATION_PORT}
+      USE_KEYCLOAK: ${USE_KEYCLOAK}
+      DEV_AUTH_BYPASS: ${DEV_AUTH_BYPASS}
+      # MongoDB
+      MONGO_DB_HOST: ${MONGO_DB_HOST}
+      MONGO_DB_PORT: ${MONGO_DB_PORT}
+      MONGO_DB_NAME: ${MONGO_DB_NAME}
+      # Logging
+      LOG_FILE: ${LOG_FILE}
+
+  certh-cvdlink-mongo-db-integration-test:
+    image: mongo:latest
+    container_name: certh-cvdlink-mongo-db-integration-test
+    restart: unless-stopped
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    volumes:
+      - certh-cvdlink-mongo-data:/data/db
+    networks:
+      - certh-cvdlink-test-net
+    environment:
+      MONGO_INITDB_DATABASE: ${MONGO_DB_NAME}
+    healthcheck:
+      test: >
+        mongosh --quiet --eval "try { rs.status().ok } catch(e) {
+        rs.initiate({_id:'rs0',members:[{_id:0,host:'certh-cvdlink-mongo-db-integration-test:27017'}]}) }"
+      interval: 10s
+      timeout: 10s
+      start_period: 30s
+      retries: 5
+
+  certh-cvdlink-react-front_prod-integration-test:
+    build:
+      context: ./react-frontend
+      dockerfile: Dockerfile.prod
+      args:
+        VITE_API_EXPRESS_URL: ${VITE_API_EXPRESS_URL}
+        VITE_DEV_BYPASS_AUTH: ${VITE_DEV_BYPASS_AUTH}
+    environment:
+      UPLOAD_LIMIT_MB: ${UPLOAD_LIMIT_MB}
+    container_name: certh-cvdlink-react-front_prod-integration-test
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    # expose:
+    #   - "80"
+    networks:
+      - certh-cvdlink-test-net
+
+  #Reverse proxy so we can integrate external tools under the same domain and give them sub urls
+  certh-cvdlink-rproxy-integration-test:
+    image: nginx:alpine
+    container_name: certh-cvdlink-rproxy-integration-test
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      MAIN_APP: certh-cvdlink-react-front_prod-integration-test:80
+      UPLOAD_LIMIT_MB: ${UPLOAD_LIMIT_MB}
+    volumes:
+      - ./nginx-rproxy/templates:/etc/nginx/templates:ro
+      - ./nginx-rproxy/tools:/etc/nginx/tools:ro
+    networks:
+      - certh-cvdlink-test-net
+volumes:
+  certh-cvdlink-mongo-data:
+networks:
+  certh-cvdlink-test-net:
+    external: true

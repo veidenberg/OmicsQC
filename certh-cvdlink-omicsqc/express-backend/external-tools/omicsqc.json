@@ -1,0 +1,17 @@
+{
+  "id": "omicsqc",
+  "name": "OmicsQC",
+  "author": "CVDLink OmicsQC",
+  "category": "Quality Control",
+  "subcategory": "Omics data",
+  "inputType": "Sample-by-feature TSV assay matrix",
+  "outputType": "QC report and available TSV outputs",
+  "version": 1,
+  "usage": "Open while logged in, upload a synthetic or de-identified assay matrix, and run default QC.",
+  "description": "Quality control for omics assay data, with reports and diagnostic outputs.",
+  "url": "/omicsqc/",
+  "embed": true,
+  "image": null,
+  "roles": ["CLINICIAN", "RESEARCHER"],
+  "enabled": true
+}

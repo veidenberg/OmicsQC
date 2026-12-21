@@ -1,0 +1,42 @@
+{
+  "name": "certh-cvdlink-frontend",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "npx vite",
+    "build": "vite build",
+    "lint": "eslint .",
+    "preview": "vite preview",
+    "serve": "serve -s dist -l 5173"
+  },
+  "dependencies": {
+    "better-react-mathjax": "^2.3.0",
+    "bootstrap": "^5.3.5",
+    "bootstrap-icons": "^1.13.1",
+    "echarts-for-react": "^3.0.6",
+    "i18next": "^25.6.2",
+    "jwt-decode": "^4.0.0",
+    "keycloak-js": "^26.2.3",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-i18next": "^16.3.1",
+    "react-icons": "^5.5.0",
+    "react-markdown": "^10.1.0",
+    "react-router-dom": "^7.6.3",
+    "remark-gfm": "^4.0.1",
+    "serve": "^14.2.5"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.21.0",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-basic-ssl": "^2.1.4",
+    "@vitejs/plugin-react": "^4.3.4",
+    "eslint": "^9.21.0",
+    "eslint-plugin-react-hooks": "^5.1.0",
+    "eslint-plugin-react-refresh": "^0.4.19",
+    "globals": "^15.15.0",
+    "vite": "^6.2.0"
+  }
+}
