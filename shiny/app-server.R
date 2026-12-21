@@ -24,6 +24,10 @@ make_omicsqc_server <- function(
       links_ready = TRUE,
       links_nonce = NULL,
       links_message = "",
+      rules_selected = FALSE,
+      rules_ready = TRUE,
+      rules_nonce = NULL,
+      rules_message = "",
       worker = NULL,
       run_dir = NULL,
       result = NULL,
@@ -75,41 +79,51 @@ make_omicsqc_server <- function(
       )
     }, ignoreNULL = TRUE)
 
-    shiny::observeEvent(input$feature_links_selection, {
-      if (!is.null(state$worker)) {
-        return()
-      }
-      clear_result()
-      state$links_selected <- isTRUE(input$feature_links_selection$selected)
-      state$links_ready <- !state$links_selected
-      state$links_nonce <- input$feature_links_selection$nonce
-      state$links_message <- if (!state$links_selected) {
-        ""
-      } else if (isTRUE(input$feature_links_selection$oversize)) {
-        "The linking file exceeds the 500 MiB upload limit."
-      } else {
-        "Uploading linking file."
-      }
-    }, ignoreInit = TRUE)
-
-    shiny::observeEvent(input$feature_links, {
-      if (!is.null(state$worker) || !state$links_selected) {
-        return()
-      }
-      clear_result()
-      tryCatch(
-        {
-          check_feature_links_upload(input$feature_links)
-          state$links_ready <- TRUE
-          state$links_nonce <- input$feature_links_selection$nonce
-          state$links_message <- "Linking file uploaded."
-        },
-        error = function(error) {
-          state$links_ready <- FALSE
-          state$links_message <- conditionMessage(error)
+    observe_optional_upload <- function(id, key, label, limit, check) {
+      selection_id <- paste0(id, "_selection")
+      selected_key <- paste0(key, "_selected")
+      ready_key <- paste0(key, "_ready")
+      nonce_key <- paste0(key, "_nonce")
+      message_key <- paste0(key, "_message")
+      shiny::observeEvent(input[[selection_id]], {
+        if (!is.null(state$worker)) {
+          return()
         }
-      )
-    }, ignoreNULL = TRUE)
+        clear_result()
+        selection <- input[[selection_id]]
+        state[[selected_key]] <- isTRUE(selection$selected)
+        state[[ready_key]] <- !state[[selected_key]]
+        state[[nonce_key]] <- selection$nonce
+        state[[message_key]] <- if (!state[[selected_key]]) {
+          ""
+        } else if (isTRUE(selection$oversize)) {
+          paste0("The ", label, " file exceeds the ", limit, " MiB upload limit.")
+        } else {
+          paste0("Uploading ", label, " file.")
+        }
+      }, ignoreInit = TRUE)
+
+      shiny::observeEvent(input[[id]], {
+        if (!is.null(state$worker) || !state[[selected_key]]) {
+          return()
+        }
+        clear_result()
+        tryCatch(
+          {
+            check(input[[id]])
+            state[[ready_key]] <- TRUE
+            state[[nonce_key]] <- input[[selection_id]]$nonce
+            state[[message_key]] <- paste0("The ", label, " file was uploaded.")
+          },
+          error = function(error) {
+            state[[ready_key]] <- FALSE
+            state[[message_key]] <- conditionMessage(error)
+          }
+        )
+      }, ignoreNULL = TRUE)
+    }
+    observe_optional_upload("feature_links", "links", "linking", MAX_ASSAY_BYTES / 1024^2, check_feature_links_upload)
+    observe_optional_upload("custom_rules", "rules", "validation rules", MAX_RULE_BYTES / 1024^2, check_rules_upload)
 
     shiny::observeEvent(input$run, {
       if (!is.null(state$worker)) {
@@ -122,6 +136,10 @@ make_omicsqc_server <- function(
       }
       if (!state$links_ready) {
         state$error <- "Upload a valid linking file or remove it before running QC."
+        return()
+      }
+      if (!state$rules_ready) {
+        state$error <- "Upload a valid validation rules file or remove it before running QC."
         return()
       }
       if (!is.null(manager$owner)) {
@@ -152,6 +170,19 @@ make_omicsqc_server <- function(
           return()
         }
       }
+      rules_path <- NULL
+      if (state$rules_selected) {
+        rules_path <- tryCatch(
+          check_rules_upload(input$custom_rules),
+          error = function(error) {
+            state$error <- conditionMessage(error)
+            NULL
+          }
+        )
+        if (is.null(rules_path)) {
+          return()
+        }
+      }
       option_values <- lapply(names(qc_option_defaults()), function(name) input[[name]])
       names(option_values) <- names(qc_option_defaults())
       settings <- tryCatch(
@@ -177,6 +208,14 @@ make_omicsqc_server <- function(
           return()
         }
         settings$feature_linking_paths <- links_copy
+      }
+      if (!is.null(rules_path)) {
+        rules_copy <- file.path(run_dir, "uploaded-rules.yaml")
+        if (!file.copy(rules_path, rules_copy)) {
+          state$error <- "Could not save the validation rules file for this run."
+          return()
+        }
+        settings$rule_files <- rules_copy
       }
       settings_path <- file.path(run_dir, "qc-options.rds")
       saved <- tryCatch(
@@ -255,14 +294,16 @@ make_omicsqc_server <- function(
       session$sendCustomMessage(
         "omicsqc-run-button",
         list(
-          enabled = state$upload_ready && state$links_ready && is.null(state$worker),
+          enabled = state$upload_ready && state$links_ready && state$rules_ready && is.null(state$worker),
           nonce = state$upload_nonce,
-          links_nonce = state$links_nonce
+          links_nonce = state$links_nonce,
+          rules_nonce = state$rules_nonce
         )
       )
     })
     output$upload_status <- shiny::renderText(state$upload_message)
     output$feature_links_status <- shiny::renderText(state$links_message)
+    output$custom_rules_status <- shiny::renderText(state$rules_message)
     output$run_status <- shiny::renderText({
       if (!is.null(state$error)) {
         state$error
@@ -329,6 +370,9 @@ make_omicsqc_server <- function(
           result_section("Dataset summary", "dataset_qc"),
           result_section("Built-in checks and warnings", "built_in_checks"),
           result_section("Validation results", "validate_results"),
+          if (!nrow(result$validate_results) && !nrow(result$validate_errors)) {
+            shiny::tags$p("No validation rules were run.")
+          },
           if (nrow(result$validate_errors)) {
             result_section("Validation configuration errors", "validate_errors")
           },

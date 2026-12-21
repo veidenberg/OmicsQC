@@ -1,4 +1,5 @@
 MAX_ASSAY_BYTES <- 500 * 1024^2
+MAX_RULE_BYTES <- 1024^2
 
 app_auth_settings <- function() {
   mode <- tolower(trimws(Sys.getenv("OMICSQC_STANDALONE", unset = "false")))
@@ -29,7 +30,8 @@ qc_option_defaults <- function() {
     "feature_max_missing_fraction", "feature_max_zero_fraction",
     "feature_max_outlier_fraction", "enforce_normal_distribution",
     "normality_alpha", "remove_pca_outliers", "pca_variance_target",
-    "pca_cutoff_probability", "pca_cutoff_method", "pca_cutoff_sd"
+    "pca_cutoff_probability", "pca_cutoff_method", "pca_cutoff_sd",
+    "include_default_rules"
   )
   defaults <- formals(OmicsQC::run_qc_pipeline)
   lapply(defaults[names], eval)
@@ -92,6 +94,7 @@ validate_qc_options <- function(values) {
   result$sample_min_total_signal <- validate_number(
     "sample_min_total_signal", "Minimum total signal", -Inf, Inf
   )
+  result$include_default_rules <- validate_boolean("include_default_rules", "Default validation rules")
   result$enforce_normal_distribution <- validate_boolean("enforce_normal_distribution", "Normality filter")
   if (result$enforce_normal_distribution) {
     result$normality_alpha <- validate_number("normality_alpha", "Normality significance", 0, 100,
@@ -158,7 +161,7 @@ session_cookie_matches <- function(header, name, secret) {
   length(matches) == 1L && identical(substring(matches[[1]], nchar(prefix) + 1L), secret)
 }
 
-check_upload <- function(upload, label) {
+check_upload <- function(upload, label, max_bytes = MAX_ASSAY_BYTES) {
   if (is.null(upload) || nrow(upload) != 1L || !file.exists(upload$datapath[[1]])) {
     stop("Select a ", label, " file before running QC.", call. = FALSE)
   }
@@ -166,8 +169,8 @@ check_upload <- function(upload, label) {
   if (is.na(size)) {
     stop("The uploaded ", label, " file could not be read.", call. = FALSE)
   }
-  if (size > MAX_ASSAY_BYTES) {
-    stop("The ", label, " file exceeds the 500 MiB upload limit.", call. = FALSE)
+  if (size > max_bytes) {
+    stop("The ", label, " file exceeds the ", max_bytes / 1024^2, " MiB upload limit.", call. = FALSE)
   }
   invisible(upload$datapath[[1]])
 }
@@ -178,6 +181,10 @@ check_assay_upload <- function(upload) {
 
 check_feature_links_upload <- function(upload) {
   check_upload(upload, "linking")
+}
+
+check_rules_upload <- function(upload) {
+  check_upload(upload, "validation rules", MAX_RULE_BYTES)
 }
 
 remove_session_files <- function(path) {

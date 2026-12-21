@@ -1,4 +1,5 @@
-const omicsqcSelectionNonces = { assay: null, feature_links: null };
+const omicsqcSelectionNonces = { assay: null, feature_links: null, custom_rules: null };
+const omicsqcUploadLimits = { assay: 500, feature_links: 500, custom_rules: 1 };
 let omicsqcSelectionCounter = 0;
 
 function resetUploadDisplay(input) {
@@ -18,7 +19,7 @@ document.addEventListener("change", function (event) {
   const file = input.files[0];
   if (!file && input.id === "assay") return;
 
-  const oversize = !!file && file.size > 500 * 1024 * 1024;
+  const oversize = !!file && file.size > omicsqcUploadLimits[input.id] * 1024 * 1024;
   const nonce = String(++omicsqcSelectionCounter);
   omicsqcSelectionNonces[input.id] = nonce;
   const run = document.getElementById("run");
@@ -38,8 +39,9 @@ document.addEventListener("change", function (event) {
 }, true);
 
 document.addEventListener("click", function (event) {
-  if (event.target.id !== "clear_feature_links") return;
-  const input = document.getElementById("feature_links");
+  const inputId = { clear_feature_links: "feature_links", clear_custom_rules: "custom_rules" }[event.target.id];
+  if (!inputId) return;
+  const input = document.getElementById(inputId);
   if (!input) return;
   input.value = "";
   input.dispatchEvent(new Event("change", { bubbles: true }));
@@ -49,7 +51,8 @@ Shiny.addCustomMessageHandler("omicsqc-run-button", function (state) {
   const run = document.getElementById("run");
   if (run) run.disabled = !(state.enabled &&
     state.nonce === omicsqcSelectionNonces.assay &&
-    state.links_nonce === omicsqcSelectionNonces.feature_links);
+    state.links_nonce === omicsqcSelectionNonces.feature_links &&
+    state.rules_nonce === omicsqcSelectionNonces.custom_rules);
 });
 
 Shiny.addCustomMessageHandler("omicsqc-redirect", function (url) {
@@ -58,7 +61,7 @@ Shiny.addCustomMessageHandler("omicsqc-redirect", function (url) {
 });
 
 Shiny.addCustomMessageHandler("omicsqc-disable-upload", function (disabled) {
-  for (const id of ["assay", "feature_links", "clear_feature_links"]) {
+  for (const id of ["assay", "feature_links", "clear_feature_links", "custom_rules", "clear_custom_rules"]) {
     const input = document.getElementById(id);
     if (input) input.disabled = disabled;
   }

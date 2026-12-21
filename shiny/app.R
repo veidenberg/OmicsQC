@@ -98,7 +98,7 @@ ui <- fluidPage(
           class = "omics-card omics-settings",
           `aria-labelledby` = "options-heading",
           tags$h2(id = "options-heading", "QC options"),
-          tags$p(class = "omics-card-intro", "Changes apply to the next run. Default validation rules still apply."),
+          tags$p(class = "omics-card-intro", "Changes apply to the next run."),
           tags$div(
             class = "omics-options-grid",
             tags$fieldset(
@@ -126,6 +126,29 @@ ui <- fluidPage(
                 "input.enforce_normal_distribution",
                 number_option("normality_alpha", "Significance level (%)",
                               "Remove features with a p-value below this level. Must be greater than 0 and less than 100.", 0, 100, "any")
+              )
+            ),
+            tags$fieldset(
+              tags$legend("Validation rules"),
+              checkbox_option("include_default_rules", "Use default validation rules",
+                              "Checks retained samples. Input checks and filters always apply."),
+              tags$div(
+                class = "omics-upload",
+                fileInput("custom_rules", "Custom rules YAML (optional)", accept = c(".yaml", ".yml")),
+                tags$p(class = "omics-help",
+                       "YAML up to 1 MiB, with up to 100 rules. Only safe expressions using sample metrics are supported."),
+                tags$details(
+                  tags$summary("Custom rule format"),
+                  tags$p("Use sample_id, total_signal, detected_features, missing_fraction, zero_fraction, mean_signal or median_signal."),
+                  tags$p("Expressions support comparisons, arithmetic, &, |, !, %in%, c, abs, is.na and is.finite."),
+                  tags$pre("rules:\n  - name: detected_features_floor\n    expr: detected_features >= 4")
+                ),
+                tags$div(role = "status", `aria-live` = "polite", textOutput("custom_rules_status")),
+                tags$div(
+                  class = "omics-actions",
+                  tags$button(id = "clear_custom_rules", type = "button", class = "btn btn-default",
+                              "Remove custom rules")
+                )
               )
             ),
             tags$fieldset(

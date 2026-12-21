@@ -50,12 +50,14 @@ test_that("the Shiny app directory serves the OmicsQC UI", {
   expect_match(response$content, 'src="upload-limit.js"', fixed = TRUE)
   expect_false(grepl("CVDLINK|/external-tools", response$content, ignore.case = TRUE))
   for (id in c("assay", "feature_links", "clear_feature_links", "feature_links_status",
+               "custom_rules", "clear_custom_rules", "custom_rules_status",
                "run", "upload_status", "run_status", "example_link", "result_ui",
                names(qc_option_defaults()))) {
     expect_match(response$content, paste0('id="', id, '"'), fixed = TRUE)
   }
   expect_match(response$content, 'aria-describedby="sample_max_missing_fraction_help"', fixed = TRUE)
   expect_match(response$content, "source_feature_id and target_feature_id", fixed = TRUE)
+  expect_match(response$content, "Custom rule format", fixed = TRUE)
   expect_match(response$content, "Test data only", fixed = TRUE)
   expect_false(grepl("Results are not clinical decisions", response$content, fixed = TRUE))
   expect_false(grepl("No UI defined", response$content, fixed = TRUE))
@@ -205,6 +207,120 @@ test_that("the exact 500 MiB server-side file limit is enforced", {
   expect_equal(file.info(path)$size, MAX_ASSAY_BYTES + 1)
   expect_error(check_assay_upload(uploaded_file(path)), "500 MiB")
   expect_error(check_feature_links_upload(uploaded_file(path)), "500 MiB")
+})
+
+test_that("the rules upload limit is enforced", {
+  path <- tempfile("rules-size-")
+  on.exit(unlink(path))
+  connection <- file(path, "wb")
+  seek(connection, where = MAX_RULE_BYTES - 1, origin = "start")
+  writeBin(as.raw(0), connection)
+  close(connection)
+  expect_invisible(check_rules_upload(uploaded_file(path)))
+  connection <- file(path, "ab")
+  writeBin(as.raw(0), connection)
+  close(connection)
+  expect_error(check_rules_upload(uploaded_file(path)), "1 MiB")
+})
+
+test_that("custom rules reject unsafe expressions and invalid YAML", {
+  run_dir <- tempfile("rules-safety-")
+  dir.create(run_dir)
+  on.exit(unlink(run_dir, recursive = TRUE))
+  path <- file.path(run_dir, "input.yaml")
+  marker <- file.path(run_dir, "executed")
+  expressions <- c(
+    sprintf('total_signal > file.create("%s")', marker),
+    'total_signal > base::system("true")',
+    'total_signal > get("total_signal")',
+    'total_signal > 0; total_signal < 10',
+    'unknown_metric > 0',
+    '{ total_signal > 0 }'
+  )
+  for (expression in expressions) {
+    yaml::write_yaml(list(rules = list(list(expr = expression, name = "bad"))), path)
+    expect_error(prepare_custom_rules(path, run_dir), "Custom rule|custom rule")
+    expect_false(file.exists(marker))
+  }
+  writeLines(c("rules:", "  - expr: ["), path)
+  expect_error(prepare_custom_rules(path, run_dir))
+  writeLines(c("rules:", sprintf("  - expr: !expr 'file.create(\"%s\")'", marker)), path)
+  expect_error(prepare_custom_rules(path, run_dir))
+  expect_false(file.exists(marker))
+  yaml::write_yaml(list(rules = list(list(expr = "total_signal > 0", other = "bad"))), path)
+  expect_error(prepare_custom_rules(path, run_dir), "supported YAML fields")
+
+  yaml::write_yaml(list(rules = list(
+    list(expr = "!is.na(total_signal) & (total_signal / 2 >= 0)", name = "combined"),
+    list(expr = 'sample_id %in% c("sample_1", "sample_2", "sample_3", "sample_4")', name = "ids")
+  )), path)
+  expect_identical(run_worker(fixture("clean_assay.tsv"), run_dir,
+                              list(include_default_rules = FALSE, rule_files = path)), 0L)
+  result <- readRDS(file.path(run_dir, "manifest.rds"))
+  expect_identical(result$status, "pass")
+  expect_equal(result$validate_results$rule, c("combined", "ids"))
+})
+
+test_that("custom rules and default rules are independently selectable", {
+  manager <- new_job_manager()
+  server <- make_omicsqc_server(
+    "http://unused", file.path(root, "shiny", "worker.R"), manager,
+    authenticate = function(cookie, auth_url) TRUE,
+    register_download = register_test_download
+  )
+  testServer(server, {
+    do.call(session$setInputs, qc_option_ui_defaults())
+    session$setInputs(assay = uploaded_file(fixture("clean_assay.tsv")))
+    session$setInputs(include_default_rules = FALSE, run = 1)
+    wait_for_worker(session, state)
+    expect_equal(nrow(state$result$validate_results), 0)
+    expect_match(output$result_ui$html, "No validation rules were run.", fixed = TRUE)
+    expect_equal(state$result$settings$value[state$result$settings$option == "include_default_rules"], "FALSE")
+    expect_equal(state$result$settings$value[state$result$settings$option == "custom_rules"], "FALSE")
+
+    session$setInputs(custom_rules_selection = list(selected = TRUE, oversize = FALSE, nonce = "1"))
+    expect_false(state$rules_ready)
+    session$setInputs(run = 2)
+    expect_null(state$worker)
+    expect_match(state$error, "validation rules")
+    session$setInputs(custom_rules = uploaded_file(fixture("strict_rules.yaml")), run = 3)
+    wait_for_worker(session, state)
+    expect_identical(state$result$status, "fail")
+    expect_equal(state$result$validate_results$rule, "detected_features_floor")
+    expect_equal(state$result$settings$value[state$result$settings$option == "custom_rules"], "TRUE")
+    expect_equal(state$result$validate_results$source, "custom-rules.yaml")
+    settings <- utils::read.delim(file.path(state$run_dir, "outputs", "qc_settings.tsv"),
+                                 colClasses = "character")
+    expect_equal(settings, state$result$settings)
+    archive <- test_downloads$archive(
+      NULL, list(HTTP_COOKIE = paste0(cookie_name, "=", cookie_secret))
+    )$content$file
+    expect_false(any(c("uploaded-rules.yaml", "custom-rules.yaml") %in% zip::zip_list(archive)$filename))
+
+    session$setInputs(include_default_rules = TRUE, run = 4)
+    wait_for_worker(session, state)
+    expect_true(all(c("detected_features_floor", "total_signal_positive") %in%
+                      state$result$validate_results$rule))
+
+    invalid <- tempfile("unsafe-rule-", fileext = ".yaml")
+    writeLines(c("rules:", "  - expr: 'system(\"true\")'"), invalid)
+    on.exit(unlink(invalid), add = TRUE)
+    session$setInputs(custom_rules_selection = list(selected = TRUE, oversize = FALSE, nonce = "2"))
+    session$setInputs(custom_rules = uploaded_file(invalid), run = 5)
+    wait_for_worker(session, state)
+    expect_null(state$result)
+    expect_match(state$error, "unsupported function or operator: system")
+    expect_false(grepl(state$run_dir, state$error, fixed = TRUE))
+
+    session$setInputs(custom_rules_selection = list(selected = TRUE, oversize = TRUE, nonce = "3"))
+    expect_false(state$rules_ready)
+    expect_match(state$rules_message, "1 MiB")
+    session$setInputs(custom_rules_selection = list(selected = FALSE, oversize = FALSE, nonce = "4"),
+                      custom_rules = NULL, run = 6)
+    wait_for_worker(session, state)
+    expect_false("detected_features_floor" %in% state$result$validate_results$rule)
+    expect_true("total_signal_positive" %in% state$result$validate_results$rule)
+  })
 })
 
 test_that("a linking file is applied, validated and can be removed", {

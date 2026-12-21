@@ -123,7 +123,10 @@ sample metrics calculated before filtering. A failed rule or validation
 configuration error marks the run as failed; the rules do not remove samples.
 
 Add YAML rules with `rule_files`. In R, `include_default_rules = FALSE` disables
-the default rules; Shiny always uses them and does not accept custom rules.
+the default rules. In Shiny, upload one optional YAML file under **Validation
+rules** and clear **Use default validation rules** to disable them. Both can be
+used independently; disabling the default rules does not disable input checks
+or filters.
 
 ```r
 result <- run_qc_pipeline(
@@ -131,6 +134,16 @@ result <- run_qc_pipeline(
   rule_files = "custom_rules.yaml"
 )
 ```
+
+For safety, Shiny accepts up to 100 rules in a file of at most 1 MiB. Expressions
+may use sample metrics (`sample_id`, `total_signal`, `detected_features`,
+`missing_fraction`, `zero_fraction`, `mean_signal`, `median_signal`), literals,
+parentheses, comparisons, `&`, `|`, `!`, arithmetic (`+`, `-`, `*`, `/`, `^`,
+`%%`, `%/%`), `%in%`, and the functions `c`, `abs`, `is.na` and `is.finite`.
+Other functions and expressions are rejected, as are expressions over 200
+syntax nodes or 50 nesting levels. Each rule accepts `expr`, `name`, `label`,
+`description` and text-valued `meta` fields. The R API does not impose these
+Shiny restrictions; use only trusted rules with it.
 
 Example custom rule file:
 
@@ -189,7 +202,7 @@ Rscript scripts/run_qc.R inst/extdata/example_assay.tsv qc-output [rule.yaml ...
 
 ## Standalone Shiny app
 
-With OmicsQC installed, install `shiny`, `httr2`, `processx`, `zip` and
+With OmicsQC installed, install `shiny`, `httr2`, `processx`, `zip`, `yaml` and
 `openssl`. From the repository root, start the app:
 
 ```sh
@@ -209,9 +222,9 @@ HTTP and lacks production access controls. Use only synthetic or appropriately
 de-identified test data; it is not a clinical system.**
 
 The app accepts one TSV assay and an optional TSV linking file, each up to
-500 MiB, and runs one QC job at a time. Sample and feature filters, normality
-filtering and PCA options are editable. Default validate rules still apply;
-custom rules are not available in the interface. Downloads include the report,
+500 MiB, and an optional YAML rules file up to 1 MiB. It runs one QC job at a
+time. Sample and feature filters, validation rules, normality filtering and
+PCA options are editable. Downloads include the report,
 available diagnostic files and the settings used (`qc_settings.tsv`);
 percentages are saved as fractions. A failed QC run may still provide
 diagnostics.
@@ -261,7 +274,7 @@ of the stack.
 ### Development checks
 
 With OmicsQC installed, the Shiny tests also need `testthat`, `shiny`, `httr2`,
-`processx`, `zip`, `openssl` and Node.js:
+`processx`, `zip`, `yaml`, `openssl` and Node.js:
 
 ```sh
 OMICSQC_SOURCE="$PWD" Rscript -e \

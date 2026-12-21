@@ -249,13 +249,15 @@ body {
 
 #upload_status,
 #feature_links_status,
+#custom_rules_status,
 #run_status {
   color: #4b5f54;
   line-height: 1.5;
 }
 
 #upload_status:not(:empty),
-#feature_links_status:not(:empty) {
+#feature_links_status:not(:empty),
+#custom_rules_status:not(:empty) {
   margin-top: 0.9rem;
 }
 

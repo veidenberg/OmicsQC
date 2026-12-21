@@ -29,10 +29,11 @@ The app is also available at
 example assay.
 
 The app accepts a TSV assay and an optional TSV linking file, each up to
-500 MiB, and runs one QC job at a time. Sample and feature filters, normality
-filtering and PCA options are editable. Downloads include the report, available
-diagnostics and settings used. See the [OmicsQC README](../README.md) for input
-requirements and outputs.
+500 MiB, and an optional YAML rules file up to 1 MiB. It runs one QC job at a
+time. Sample and feature filters, validation rules, normality filtering and PCA
+options are editable. Downloads include the report, available diagnostics and
+settings used. See the [OmicsQC README](../README.md) for input requirements,
+rule restrictions and outputs.
 
 ## Authentication and storage
 
