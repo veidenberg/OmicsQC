@@ -366,6 +366,22 @@ body {
   margin-bottom: 0.9rem;
 }
 
+.omics-pca-card {
+  margin-bottom: 1.25rem;
+}
+
+.omics-pca-plot {
+  max-width: 700px;
+  overflow-x: auto;
+}
+
+.omics-pca-plot svg {
+  display: block;
+  width: 100%;
+  min-width: 470px;
+  height: auto;
+}
+
 .omics-table-scroll {
   max-width: 100%;
   max-height: 28rem;

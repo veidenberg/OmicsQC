@@ -243,6 +243,12 @@ empty_pca_result <- function(sample_ids, status, reason = "") {
       used_for_distance = logical(),
       stringsAsFactors = FALSE
     ),
+    plot_scores = data.frame(
+      sample_id = character(),
+      PC1 = numeric(),
+      PC2 = numeric(),
+      stringsAsFactors = FALSE
+    ),
     scores = data.frame(
       sample_id = sample_ids,
       analysis_status = rep(if (identical(status, "disabled")) "disabled" else "not_analyzed", length(sample_ids)),
@@ -314,6 +320,13 @@ evaluate_pca_outliers <- function(
 
   component_variance <- component_variance[positive_component_mask]
   component_scores <- pca$x[, positive_component_mask, drop = FALSE]
+  result$plot_scores <- data.frame(
+    sample_id = sample_ids[complete_mask],
+    PC1 = component_scores[, 1],
+    PC2 = if (ncol(component_scores) >= 2) component_scores[, 2] else NA_real_,
+    row.names = NULL,
+    stringsAsFactors = FALSE
+  )
   explained_variance <- component_variance / sum(component_variance)
   cumulative_variance <- cumsum(explained_variance)
   retained_count <- which(cumulative_variance >= variance_target)[1]

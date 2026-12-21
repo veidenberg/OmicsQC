@@ -309,6 +309,20 @@ make_omicsqc_server <- function(
             download_link(archive_url, "Download ZIP", "omicsqc_outputs.zip")
           )
         ),
+        shiny::tags$section(
+          class = "omics-card omics-result-card omics-pca-card",
+          shiny::tags$h3("PCA outlier analysis"),
+          if ("pca_plot.svg" %in% result$files) {
+            shiny::tags$div(
+              class = "omics-pca-plot",
+              shiny::HTML(paste(readLines(output_file("pca_plot.svg"), warn = FALSE), collapse = "\n"))
+            )
+          } else if (identical(result$pca_status, "disabled")) {
+            shiny::tags$p("PCA outlier removal is off.")
+          } else {
+            shiny::tags$p(paste("PCA was skipped:", result$pca_reason))
+          }
+        ),
         shiny::tags$div(
           class = "omics-results-grid",
           result_section("QC options used (fractions)", "qc_settings"),

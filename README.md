@@ -72,6 +72,12 @@ percentile_result <- run_qc_pipeline(
 PCA is skipped if fewer than three complete samples, fewer than two variable
 features, or no retained component with a usable robust scale remains. See
 `result$pca$reason`, `result$pca$scores` and `result$pca$variance` for details.
+When PCA completes, the report and Shiny app show PC1–PC2 scores and a
+separate distance plot with the removal cutoff. The cutoff uses all usable
+retained components, not just the two shown in the score plot. Hover over a
+point to see its sample ID; the removed-samples table lists all removals. The
+distance plot uses a log(1 + distance) scale, with tick labels in the original
+distance units.
 
 ## Custom checks with validate
 
@@ -123,7 +129,7 @@ features.
 - the filtered, harmonized assay
 - dataset, sample and feature QC tables
 - removal and harmonization audit tables
-- PCA diagnostics and validate results
+- PCA diagnostics, a plot when PCA completes, and validate results
 - an HTML report
 
 ## Runner script

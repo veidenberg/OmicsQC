@@ -302,6 +302,7 @@ test_that("a Shiny session runs QC, downloads results and clears stale state", {
     expect_match(pass_ui, 'id="dataset_qc"', fixed = TRUE)
     expect_match(pass_ui, 'id="qc_settings"', fixed = TRUE)
     expect_match(pass_ui, "Download QCed assay", fixed = TRUE)
+    expect_match(pass_ui, "PCA outlier removal is off.", fixed = TRUE)
 
     cookie <- paste0(cookie_name, "=", cookie_secret)
     request <- list(HTTP_COOKIE = cookie)
@@ -387,8 +388,21 @@ test_that("QC settings are validated, applied and saved with the run", {
                       pca_cutoff_probability = 99, run = 3)
     wait_for_worker(session, state)
     expect_true("outlier_sample" %in% state$result$removed_samples$sample_id)
+    expect_true("pca_plot.svg" %in% state$result$files)
+    expect_match(output$result_ui$html, "outlier_sample: removed", fixed = TRUE)
+    expect_match(output$result_ui$html, "class='pca-cutoff'", fixed = TRUE)
+    archive <- test_downloads$archive(
+      NULL, list(HTTP_COOKIE = paste0(cookie_name, "=", cookie_secret))
+    )$content$file
+    expect_true("pca_plot.svg" %in% zip::zip_list(archive)$filename)
     expect_equal(state$result$settings$value[state$result$settings$option == "pca_cutoff_method"], "percentile")
     expect_equal(state$result$settings$value[state$result$settings$option == "pca_cutoff_probability"], "0.99")
+
+    session$setInputs(sample_min_detected_features = 999999, run = 4)
+    wait_for_worker(session, state)
+    expect_identical(state$result$pca_status, "skipped")
+    expect_false("pca_plot.svg" %in% state$result$files)
+    expect_match(output$result_ui$html, "PCA was skipped: PCA requires at least three complete samples.", fixed = TRUE)
   })
 })
 
